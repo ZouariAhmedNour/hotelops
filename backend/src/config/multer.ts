@@ -1,12 +1,17 @@
 import multer, { FileFilterCallback, StorageEngine } from "multer";
 import path from "path";
+import fs from "fs";
+import { Request } from "express";
 import { uploadDir } from "./env";
-import { Request } from 'express';
+
+// Dossier calculé une seule fois, et créé s'il n'existe pas
+const uploadPath = path.join(__dirname, "../../", uploadDir);
+fs.mkdirSync(uploadPath, { recursive: true });
 
 // 🔹 Storage configuration
 const storage: StorageEngine = multer.diskStorage({
   destination: (req: Request, file, cb) => {
-    cb(null, path.join(__dirname, '../../', uploadDir));
+    cb(null, uploadPath);
   },
 
   filename: (req: Request, file, cb) => {
@@ -21,20 +26,20 @@ const storage: StorageEngine = multer.diskStorage({
 const fileFilter = (
   req: Request,
   file: Express.Multer.File,
-  cb: FileFilterCallback
+  cb: FileFilterCallback,
 ) => {
   const allowedMimes = [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'application/pdf',
-    'video/mp4',
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+    "video/mp4",
   ];
 
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Type de fichier non autorisé'));
+    cb(new Error("Type de fichier non autorisé"));
   }
 };
 
