@@ -4,11 +4,11 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-  "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-  "build": "tsc",
-  "start": "node dist/server.js"
-},
-    "prisma": {
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
+  },
+  "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "keywords": [],
@@ -31,8 +31,8 @@
     "swagger-ui-express": "^5.0.1",
     "zod": "^4.3.6"
   },
-  
   "devDependencies": {
+    "@prisma/prisma7": "^7.10.1",
     "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

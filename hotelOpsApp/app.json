@@ -32,6 +32,10 @@
         "projectId": "ffd39351-c028-4e04-9a38-a28d3000aa3f"
       }
     },
-    "owner": "lezouaris-team"
+    "owner": "lezouaris-team",
+    "plugins": [
+      "expo-font",
+      "expo-status-bar"
+    ]
   }
 }
