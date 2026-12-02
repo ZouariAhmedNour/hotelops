@@ -3,8 +3,13 @@ import { z } from "zod";
 import { locationQrCodeController } from "../controllers/locationQrCodeController";
 import { authenticate, authorize } from "../middleware/auth";
 import { registry } from "../config/swagger";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
+router.param('locationId', numericIdParam);
 
 const createQrSchema = z.object({
   locationId: z.coerce.number(),

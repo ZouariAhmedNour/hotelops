@@ -7,8 +7,12 @@ import { STAFF_ROLES, SERVICE_BOOKING_STATUSES } from '../types/service.types';
 import { ah } from '../utils/asyncHandler';
 import * as restaurantController from '../controllers/restaurantController';
 import { registry } from '../config/swagger';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const roomSchema = z.object({
   name: z.string().min(2),

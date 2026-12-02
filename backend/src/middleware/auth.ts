@@ -33,14 +33,31 @@ export const authenticate = async (
     return error(res, "Token d'authentification manquant", 401);
   }
 
-  const token = authHeader.split(" ")[1];
+  const token = authHeader.slice(7).trim();
+
+  // Un JWT HS256 fait rarement plus de 1 Ko : on coupe court aux en-tetes geants.
+  if (!token || token.length > 2048) {
+    return error(res, "Token invalide ou expiré", 401);
+  }
 
   try {
-    const payload = jwt.verify(token, jwtSecret) as JwtPayload;
+    // algorithms fige l'algorithme attendu : bloque les attaques « alg: none » / confusion d'algo.
+    const payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] }) as JwtPayload;
 
+    if (!Number.isInteger(payload?.userId)) {
+      return error(res, "Token invalide ou expiré", 401);
+    }
+
+    // Lecture minimale : cette requete tourne a CHAQUE appel authentifie.
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      include: { role: true },
+      select: {
+        id: true,
+        email: true,
+        isActive: true,
+        roleId: true,
+        role: { select: { code: true } },
+      },
     });
 
     if (!user || !user.isActive) {
@@ -82,6 +99,17 @@ export const requireManager = authorize(
   "CHEF_MAINT",
   "RECEPTION"
 );
+
+/** Tout le personnel de l'hotel (exclut les comptes CLIENT crees depuis l'app mobile). */
+export const STAFF_ROLE_CODES = [
+  "ADMIN",
+  "CHEF_MAINT",
+  "RECEPTION",
+  "MAINTENANCE_AGENT",
+  "MAINTENANCE",
+] as const;
+
+export const requireStaff = authorize(...STAFF_ROLE_CODES);
 
 export const requireMaintenance = authorize(
   "ADMIN",

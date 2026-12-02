@@ -16,7 +16,8 @@ import {
   updateTableSchema,
 } from '../validators/serviceValidators';
 import { parseBody, parseId, parseQuery } from '../utils/validate';
-import { currentUserId, isStaffView, mineFilter } from '../utils/requestUser';
+import { currentUserId, isStaffView, mineFilter, ownerScope } from '../utils/requestUser';
+import { publishServiceEvent } from '../services/serviceEventBus';
 import { success } from '../utils/response';
 
 const RESTAURANT_DOMAINS = ['RESTAURANT'] as const;
@@ -108,6 +109,7 @@ export async function getBookingById(req: AuthRequest, res: Response): Promise<v
   const booking = await serviceBookingService.getBookingById(
     parseId(req.params.id),
     RESTAURANT_DOMAINS,
+    ownerScope(req),
   );
   success(res, booking);
 }
@@ -118,6 +120,7 @@ export async function createBooking(req: AuthRequest, res: Response): Promise<vo
     ...data,
     userId: currentUserId(req),
   });
+  publishServiceEvent({ type: 'booking.created', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, 'Réservation enregistrée', 201);
 }
 
@@ -131,5 +134,6 @@ export async function updateBookingStatus(req: AuthRequest, res: Response): Prom
     cancelReason: data.cancelReason,
     allowedDomains: RESTAURANT_DOMAINS,
   });
+  publishServiceEvent({ type: 'booking.updated', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, `Réservation passée en ${data.status}`);
 }

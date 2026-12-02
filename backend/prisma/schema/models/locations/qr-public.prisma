@@ -1,0 +1,47 @@
+// QR codes de localisation et signalements publics
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model LocationQrCode {
+  id         Int     @id @default(autoincrement())
+  locationId Int
+  token      String  @unique
+  label      String?
+  url        String
+  isActive   Boolean @default(true)
+
+  scanCount       Int       @default(0)
+  lastScannedAt   DateTime?
+  createdByUserId Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  location  Location @relation(fields: [locationId], references: [id])
+  createdBy User?    @relation("QrCodeCreatedBy", fields: [createdByUserId], references: [id])
+
+  tickets MaintenanceTicket[]
+
+  // index ajoutes (perf) : filtres / jointures frequents
+  @@index([locationId])
+}
+
+model PublicTicketReporter {
+  id Int @id @default(autoincrement())
+
+  reporterType String // CLIENT | STAFF | VISITOR | OTHER | ANONYMOUS
+
+  fullName        String?
+  phone           String?
+  email           String?
+  roomNumber      String?
+  reservationCode String?
+
+  sourceIp  String?
+  userAgent String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  tickets MaintenanceTicket[]
+}

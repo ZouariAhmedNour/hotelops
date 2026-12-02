@@ -1,0 +1,32 @@
+// Référentiels : catégories, priorités, statuts
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model MaintenanceCategory {
+  id       Int     @id @default(autoincrement())
+  name     String
+  icon     String?
+  isActive Boolean @default(true)
+
+  tickets     MaintenanceTicket[]
+  safetyRules MaintenanceSafetyRule[]
+}
+
+model MaintenancePriority {
+  id        Int    @id @default(autoincrement())
+  name      String
+  code      String @unique // CRITICAL | HIGH | MEDIUM | LOW
+  sortOrder Int    @default(0)
+  slaHours  Int? // Délai SLA en heures
+
+  tickets MaintenanceTicket[]
+}
+
+model MaintenanceStatus {
+  id      Int     @id @default(autoincrement())
+  name    String
+  code    String  @unique
+  color   String?
+  isFinal Boolean @default(false)
+
+  tickets MaintenanceTicket[]
+}

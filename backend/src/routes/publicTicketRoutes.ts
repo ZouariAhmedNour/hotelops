@@ -1,9 +1,12 @@
 import { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
+import fs from "fs";
 
 import { publicTicketController } from "../controllers/publicTicketController";
-import { upload } from "../config/multer";
+import { upload, verifyUploads } from "../config/multer";
 import { registry } from "../config/swagger";
+import { publicWriteLimiter } from "../middleware/security";
+import { safeText } from "../validators/common";
 
 const router = Router();
 
@@ -38,8 +41,8 @@ const parseAssetIds = (value: unknown) => {
 };
 
 const createPublicTicketSchema = z.object({
-  token: z.string().min(10),
-  description: z.string().min(5),
+  token: z.string().trim().min(10).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  description: safeText(5, 3000),
   categoryId: z.coerce.number().int().positive(),
   priorityId: z.coerce.number().int().positive(),
 
@@ -56,11 +59,11 @@ const createPublicTicketSchema = z.object({
     "ANONYMOUS",
   ]),
 
-  fullName: z.string().optional(),
-  phone: z.string().optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  roomNumber: z.string().optional(),
-  reservationCode: z.string().optional(),
+  fullName: safeText(1, 120).optional(),
+  phone: z.string().trim().regex(/^\+?[0-9 ().-]{6,20}$/).optional().or(z.literal("")),
+  email: z.string().trim().toLowerCase().max(254).email().optional().or(z.literal("")),
+  roomNumber: z.string().trim().max(20).regex(/^[A-Za-z0-9 -]*$/).optional(),
+  reservationCode: z.string().trim().max(40).regex(/^[A-Za-z0-9_-]*$/).optional(),
 });
 
 const validate =
@@ -69,10 +72,17 @@ const validate =
     const result = schema.safeParse(req.body);
 
     if (!result.success) {
+      // Body refuse : on ne garde pas sur le disque les fichiers deja recus.
+      const files = Array.isArray(req.files) ? req.files : [];
+      for (const file of files) fs.promises.unlink(file.path).catch(() => undefined);
+
       return res.status(400).json({
         success: false,
         message: "Données invalides",
-        errors: result.error.flatten(),
+        errors: result.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
       });
     }
 
@@ -147,11 +157,20 @@ registry.registerPath({
   },
 });
 
+router.param("token", (req, res, next, value: string) => {
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(value)) {
+    return res.status(404).json({ success: false, message: "QR code invalide" });
+  }
+  next();
+});
+
 router.get("/qr/:token", publicTicketController.getQrInfo);
 
 router.post(
   "/tickets",
-  upload.array("files", 10),
+  // Limiteur AVANT l'upload : on refuse avant d'ecrire 10 x 10 Mo sur le disque.
+  publicWriteLimiter,
+  upload.array("files", 10), verifyUploads,
   validate(createPublicTicketSchema),
   publicTicketController.createTicket
 );

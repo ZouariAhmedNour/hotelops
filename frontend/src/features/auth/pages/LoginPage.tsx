@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authService } from "../api/auth.service";
+import { ROLES } from "../../../shared/config/roles";
 import { ROUTES } from "../../../shared/config/routes";
 import { useAuth } from "../contexts/useAuth";
 
@@ -37,6 +38,14 @@ const LoginPage = () => {
         email,
         password,
       });
+
+      // Le back-office est réservé au personnel : un compte CLIENT (créé depuis
+      // l'app mobile) n'a rien à y faire. Le backend refuse de toute façon ses
+      // appels staff ; ici on évite juste une interface vide et trompeuse.
+      if (user.role?.code?.toUpperCase() === ROLES.CLIENT) {
+        setError("Ce compte client n'a pas accès au back-office. Utilisez l'application mobile.");
+        return;
+      }
 
       login(token, user);
       navigate(ROUTES.DASHBOARD);

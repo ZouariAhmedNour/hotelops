@@ -28,5 +28,8 @@ export const ROUTES = {
   ASSETS: "/assets",
   QR_CODES: "/qr-codes",
 
+  SERVICES: "/services",
+  SERVICES_CATALOG: "/services/catalog",
+
 
 } as const;

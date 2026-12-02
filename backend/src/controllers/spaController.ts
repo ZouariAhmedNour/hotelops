@@ -16,7 +16,8 @@ import {
   updateTreatmentSchema,
 } from '../validators/serviceValidators';
 import { parseBody, parseId, parseQuery } from '../utils/validate';
-import { currentUserId, isStaffView, mineFilter } from '../utils/requestUser';
+import { currentUserId, isStaffView, mineFilter, ownerScope } from '../utils/requestUser';
+import { publishServiceEvent } from '../services/serviceEventBus';
 import { success } from '../utils/response';
 
 const SPA_DOMAINS = ['SPA'] as const;
@@ -94,13 +95,18 @@ export async function listBookings(req: AuthRequest, res: Response): Promise<voi
 }
 
 export async function getBookingById(req: AuthRequest, res: Response): Promise<void> {
-  const booking = await serviceBookingService.getBookingById(parseId(req.params.id), SPA_DOMAINS);
+  const booking = await serviceBookingService.getBookingById(
+    parseId(req.params.id),
+    SPA_DOMAINS,
+    ownerScope(req),
+  );
   success(res, booking);
 }
 
 export async function createBooking(req: AuthRequest, res: Response): Promise<void> {
   const data = parseBody(createSpaBookingSchema, req.body);
   const booking = await spaService.createSpaBooking({ ...data, userId: currentUserId(req) });
+  publishServiceEvent({ type: 'booking.created', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, 'Réservation enregistrée', 201);
 }
 
@@ -114,6 +120,7 @@ export async function updateBookingStatus(req: AuthRequest, res: Response): Prom
     cancelReason: data.cancelReason,
     allowedDomains: SPA_DOMAINS,
   });
+  publishServiceEvent({ type: 'booking.updated', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, `Réservation passée en ${data.status}`);
 }
 
@@ -124,5 +131,6 @@ export async function assignTherapist(req: AuthRequest, res: Response): Promise<
     data,
     currentUserId(req),
   );
+  publishServiceEvent({ type: 'booking.updated', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, 'Thérapeute affecté');
 }

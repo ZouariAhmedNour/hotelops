@@ -1,24 +1,11 @@
 import { Router } from 'express';
 import * as authController from '../controllers/authController';
 import { authenticate } from '../middleware/auth';
-import { z } from 'zod';
 import { registry } from '../config/swagger';
+import { authLimiter } from '../middleware/security';
+import { loginSchema, registerSchema } from '../validators/authValidators';
 
 const router = Router();
-
-// 🔹 Schemas
-const registerSchema = z.object({
-  firstName: z.string(),
-  lastName: z.string(),
-  email: z.string().email(),
-  password: z.string(),
-  roleId: z.number(),
-});
-
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
-});
 
 // 🔹 Swagger
 registry.registerPath({
@@ -67,8 +54,9 @@ registry.registerPath({
 });
 
 // 🔹 Routes
-router.post('/register', authController.register);
-router.post('/login', authController.login);
+// authLimiter : anti brute-force / credential stuffing (par IP).
+router.post('/register', authLimiter, authController.register);
+router.post('/login', authLimiter, authController.login);
 router.get('/me', authenticate, authController.getMe);
 
 export default router;

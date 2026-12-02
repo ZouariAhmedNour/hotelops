@@ -2,11 +2,15 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { authenticate, authorize } from "../middleware/auth";
-import { upload } from "../config/multer";
+import { upload, verifyUploads } from "../config/multer";
 import { agentMobileController } from "../controllers/agentMobileController";
 import { registry } from "../config/swagger";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const ticketIdParamSchema = z.object({
   id: z.coerce.number(),
@@ -396,7 +400,7 @@ router.post("/tasks/:id/notes", agentMobileController.addNote);
 
 router.post(
   "/tasks/:id/photos",
-  upload.single("file"),
+  upload.single("file"), verifyUploads,
   agentMobileController.addPhoto
 );
 

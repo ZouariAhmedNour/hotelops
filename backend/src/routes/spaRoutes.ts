@@ -11,8 +11,12 @@ import {
 import { ah } from '../utils/asyncHandler';
 import * as spaController from '../controllers/spaController';
 import { registry } from '../config/swagger';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const therapistSchema = z.object({
   name: z.string().min(2),

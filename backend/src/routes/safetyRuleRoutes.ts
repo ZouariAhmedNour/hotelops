@@ -3,8 +3,12 @@ import { z } from "zod";
 import { authenticate, authorize } from "../middleware/auth";
 import { safetyRuleController } from "../controllers/safetyRuleController";
 import { registry } from "../config/swagger";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const safetyRuleSchema = z.object({
   name: z.string().min(2),

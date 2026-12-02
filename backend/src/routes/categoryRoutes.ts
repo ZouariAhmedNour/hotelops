@@ -5,8 +5,13 @@ import * as categoryController
 
 import { z } from 'zod';
 import { registry } from '../config/swagger';
+import { authenticate, requireAdmin } from '../middleware/auth';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 // 🔹 Schemas
 
@@ -112,29 +117,14 @@ registry.registerPath({
 
 // 🔹 Routes
 
-router.post(
-  '/',
-  categoryController.create
-);
+// Lecture : tout utilisateur connecte (formulaire de ticket mobile).
+// Ecriture : ADMIN uniquement. Avant, ces routes etaient totalement publiques.
+router.use(authenticate);
 
-router.get(
-  '/',
-  categoryController.list
-);
-
-router.get(
-  '/:id',
-  categoryController.getOne
-);
-
-router.put(
-  '/:id',
-  categoryController.update
-);
-
-router.delete(
-  '/:id',
-  categoryController.remove
-);
+router.post('/', requireAdmin, categoryController.create);
+router.get('/', categoryController.list);
+router.get('/:id', categoryController.getOne);
+router.put('/:id', requireAdmin, categoryController.update);
+router.delete('/:id', requireAdmin, categoryController.remove);
 
 export default router;

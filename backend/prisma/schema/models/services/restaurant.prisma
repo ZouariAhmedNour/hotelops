@@ -1,0 +1,36 @@
+// Module services — extension restaurant
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model RestaurantRoom {
+  id       Int     @id @default(autoincrement())
+  name     String
+  code     String  @unique
+  type     String
+  capacity Int?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tables RestaurantTable[]
+
+  @@index([type, isActive])
+}
+
+model RestaurantTable {
+  id        Int      @id @default(autoincrement())
+  roomId    Int
+  itemId    Int?     @unique
+  name      String
+  code      String   @unique
+  seats     Int
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room     RestaurantRoom   @relation(fields: [roomId], references: [id])
+  item     ServiceItem?     @relation(fields: [itemId], references: [id])
+  bookings ServiceBooking[]
+
+  @@index([roomId])
+}

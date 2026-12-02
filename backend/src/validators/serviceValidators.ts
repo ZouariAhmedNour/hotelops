@@ -24,6 +24,12 @@ const time = z.string().regex(TIME_PATTERN, 'Format attendu HH:mm (00:00 → 23:
 const domainEnum = z.enum(SERVICE_DOMAINS);
 
 const shortText = (min: number, max: number) => z.string().trim().min(min).max(max);
+const photoUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .regex(/^(https?:\/\/|\/uploads\/)[^\s"'<>]+$/i, 'URL de photo invalide');
 const longText = (max: number) => z.string().trim().max(max);
 
 const code = z
@@ -82,7 +88,8 @@ const itemBaseSchema = z.object({
   categoryId: dbId,
   name: shortText(2, 120),
   description: longText(1000).optional(),
-  photos: z.array(z.string().trim().min(1).max(500)).max(10).optional(),
+  // URL http(s) ou chemin d'upload local uniquement : pas de « javascript: » / « data: ».
+  photos: z.array(photoUrl).max(10).optional(),
   price: money.optional(),
   priceMin: money.optional(),
   priceMax: money.optional(),
@@ -276,9 +283,22 @@ export const listTablesQuerySchema = z.object({
  *  Réservations
  * ------------------------------------------------------------------ */
 
+/**
+ * Date de reservation : pas dans le passe (comparaison au jour UTC, comme le
+ * reste du module) et pas a plus d'un an (evite les reservations « fantomes »
+ * qui bloqueraient des creneaux indefiniment).
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const bookingDate = z.coerce.date().refine((value) => {
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const dayUtc = Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+  return dayUtc >= todayUtc && dayUtc <= todayUtc + 365 * DAY_MS;
+}, 'La date doit être comprise entre aujourd\'hui et dans un an');
+
 const bookingBaseShape = {
   roomNumber: shortText(1, 20).optional(),
-  bookingDate: z.coerce.date(),
+  bookingDate,
   startTime: time,
   notes: longText(500).optional(),
 };
@@ -339,7 +359,7 @@ export const createTherapistSchema = z.object({
   firstName: shortText(1, 60),
   lastName: shortText(1, 60),
   gender: z.enum(THERAPIST_GENDERS),
-  photo: z.string().trim().max(500).optional(),
+  photo: photoUrl.optional(),
 });
 
 export const updateTherapistSchema = createTherapistSchema

@@ -1,7 +1,7 @@
 // src/services/roomServiceService.ts
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
-import { conflict, notFound, unauthorized, unprocessable } from '../utils/appError';
+import { conflict, notFound, unprocessable } from '../utils/appError';
 import {
   ORDER_DOMAIN,
   SERVICE_ORDER_TRANSITIONS,
@@ -67,12 +67,12 @@ const orderDetailSelect = {
  *  Lecture
  * ------------------------------------------------------------------ */
 
-export async function listOrders(query: ListOrdersQuery, currentUserId: number | null) {
-  // Fail closed : « mes commandes » sans utilisateur ne doit pas retourner
-  // toutes les commandes de l'hôtel.
-  if (query.mine && currentUserId === null) {
-    throw unauthorized('Le filtre « mine » nécessite un utilisateur authentifié');
-  }
+/**
+ * `ownerUserId` est calculé par le contrôleur (mineFilter) :
+ *  - client    → toujours son propre id (il ne voit jamais les commandes des autres) ;
+ *  - personnel → son id si `mine=true`, sinon undefined (toutes les commandes).
+ */
+export async function listOrders(query: ListOrdersQuery, ownerUserId: number | undefined) {
 
   const { skip, take } = toSkipTake(query.page, query.limit);
 
@@ -89,7 +89,7 @@ export async function listOrders(query: ListOrdersQuery, currentUserId: number |
     ...(query.status ? { status: query.status } : {}),
     ...(query.roomNumber ? { roomNumber: query.roomNumber } : {}),
     ...(createdAt ? { createdAt } : {}),
-    ...(query.mine && currentUserId !== null ? { userId: currentUserId } : {}),
+    ...(ownerUserId !== undefined ? { userId: ownerUserId } : {}),
   };
 
   const [total, items] = await prisma.$transaction([
@@ -106,9 +106,14 @@ export async function listOrders(query: ListOrdersQuery, currentUserId: number |
   return { items, meta: buildPageMeta(query.page, query.limit, total) };
 }
 
-export async function getOrderById(id: number) {
+export async function getOrderById(id: number, ownerUserId?: number) {
   const order = await prisma.serviceOrder.findFirst({
-    where: { id, domain: ORDER_DOMAIN },
+    where: {
+      id,
+      domain: ORDER_DOMAIN,
+      // Client : uniquement ses commandes (404 sinon, pour ne rien révéler).
+      ...(ownerUserId !== undefined ? { userId: ownerUserId } : {}),
+    },
     select: orderDetailSelect,
   });
   if (!order) throw notFound('Commande introuvable');

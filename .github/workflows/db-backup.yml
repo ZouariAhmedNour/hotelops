@@ -1,0 +1,187 @@
+# Sauvegarde automatique de la base PostgreSQL (Neon) — HotelOps
+#
+# Politique de rétention :
+#   • Quotidien : un dump par jour ; dès que le nouveau est enregistré et vérifié,
+#     l'ancien dump quotidien est supprimé (il n'en reste qu'un).
+#   • Mensuel   : un dump le 1er de chaque mois ; le dump mensuel précédent est
+#     conservé 7 jours après l'arrivée du nouveau, puis supprimé.
+#
+# Secrets à créer dans GitHub → Settings → Secrets and variables → Actions :
+#   NEON_BACKUP_DATABASE_URL  URL de connexion DIRECTE Neon (sans "-pooler"),
+#                             idéalement avec un rôle en lecture seule.
+#   BACKUP_PASSPHRASE         Phrase secrète longue (32+ caractères) servant à
+#                             chiffrer les dumps en AES-256. À garder aussi hors
+#                             de GitHub (gestionnaire de mots de passe) :
+#                             sans elle, aucune restauration n'est possible.
+#
+# Restauration : voir docs/backup-restore.md
+
+name: Sauvegarde base de données
+
+on:
+  schedule:
+    - cron: "17 2 * * *"   # quotidien, 02:17 UTC
+    - cron: "37 3 1 * *"   # mensuel, le 1er à 03:37 UTC
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Type de sauvegarde"
+        type: choice
+        options: [daily, monthly]
+        default: daily
+
+permissions:
+  contents: read
+  actions: write   # nécessaire pour supprimer les anciens artifacts
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  PG_MAJOR: "18"   # doit être >= à la version du serveur Neon (pg_dump refuse sinon)
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Déterminer le type de sauvegarde
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            KIND="${{ inputs.kind }}"
+          elif [ "${{ github.event.schedule }}" = "37 3 1 * *" ]; then
+            KIND="monthly"
+          else
+            KIND="daily"
+          fi
+          STAMP="$(date -u +%Y-%m-%d_%H%M)"
+          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+          echo "name=db-$KIND-$STAMP" >> "$GITHUB_OUTPUT"
+          echo "Sauvegarde : $KIND ($STAMP)"
+
+      - name: Vérifier les secrets
+        env:
+          DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo "::error::Secret NEON_BACKUP_DATABASE_URL manquant"; exit 1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE manquant ou trop court (20+ caractères)"; exit 1; }
+
+      - name: Installer le client PostgreSQL ${{ env.PG_MAJOR }}
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump de la base
+        env:
+          DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+        run: |
+          mkdir -p backup
+          pg_dump --version
+          # -Fc : format custom compressé, restaurable table par table avec pg_restore
+          pg_dump "$DATABASE_URL" \
+            --format=custom --compress=9 \
+            --no-owner --no-privileges \
+            --file="backup/${{ steps.meta.outputs.name }}.dump"
+
+      - name: Vérifier l'intégrité du dump
+        run: |
+          FILE="backup/${{ steps.meta.outputs.name }}.dump"
+          SIZE=$(stat -c%s "$FILE")
+          echo "Taille : $SIZE octets"
+          [ "$SIZE" -gt 1024 ] || { echo "::error::Dump vide ou presque"; exit 1; }
+          # pg_restore --list lit tout le sommaire : échoue si l'archive est corrompue
+          TABLES=$(pg_restore --list "$FILE" | grep -c "TABLE DATA" || true)
+          echo "Tables avec données : $TABLES"
+          [ "$TABLES" -gt 0 ] || { echo "::error::Aucune table dans le dump"; exit 1; }
+          sha256sum "$FILE" | tee "$FILE.sha256"
+
+      - name: Chiffrer (AES-256)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          FILE="backup/${{ steps.meta.outputs.name }}.dump"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 \
+            -in "$FILE" -out "$FILE.enc" -pass env:BACKUP_PASSPHRASE
+          # Le dump en clair ne doit jamais être publié
+          shred -u "$FILE"
+          ls -l backup/
+
+      - name: Enregistrer la sauvegarde (artifact)
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: |
+            backup/*.enc
+            backup/*.sha256
+          if-no-files-found: error
+          compression-level: 0   # déjà compressé + chiffré
+          # Filet de sécurité : la rotation ci-dessous supprime normalement bien avant.
+          retention-days: ${{ steps.meta.outputs.kind == 'monthly' && 45 || 30 }}
+
+      - name: Rotation des anciennes sauvegardes
+        # Ne tourne QUE si la nouvelle sauvegarde a bien été enregistrée.
+        if: steps.upload.outcome == 'success'
+        uses: actions/github-script@v7
+        env:
+          KIND: ${{ steps.meta.outputs.kind }}
+          NEW_NAME: ${{ steps.meta.outputs.name }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const kind = process.env.KIND;
+            const newName = process.env.NEW_NAME;
+            const DAY = 24 * 60 * 60 * 1000;
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 },
+            );
+            const live = artifacts.filter((a) => !a.expired);
+            const remove = async (a, why) => {
+              core.info(`Suppression de ${a.name} (${why})`);
+              await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: a.id });
+            };
+
+            // 1) Quotidien : on ne garde que le plus récent.
+            if (kind === 'daily') {
+              const dailies = live.filter((a) => a.name.startsWith('db-daily-'));
+              if (!dailies.some((a) => a.name === newName)) {
+                core.setFailed(`Nouvel artifact ${newName} introuvable : aucune suppression.`);
+                return;
+              }
+              for (const a of dailies) {
+                if (a.name !== newName) await remove(a, 'remplacé par la sauvegarde du jour');
+              }
+            }
+
+            // 2) Mensuel (vérifié à CHAQUE exécution, quotidienne comprise) :
+            //    les mensuels plus anciens sont supprimés 7 jours après le plus récent.
+            const monthlies = live
+              .filter((a) => a.name.startsWith('db-monthly-'))
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            if (monthlies.length > 1) {
+              const newest = monthlies[0];
+              const age = Date.now() - new Date(newest.created_at).getTime();
+              if (age >= 7 * DAY) {
+                for (const a of monthlies.slice(1)) await remove(a, 'mensuel remplacé depuis plus de 7 jours');
+              } else {
+                const left = Math.ceil((7 * DAY - age) / DAY);
+                core.info(`Ancien(s) mensuel(s) conservé(s) encore ~${left} jour(s).`);
+              }
+            }
+
+            core.summary
+              .addHeading('Sauvegarde HotelOps')
+              .addRaw(`Type : ${kind} — artifact : ${newName}`)
+              .write();

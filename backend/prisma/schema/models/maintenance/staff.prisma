@@ -1,0 +1,64 @@
+// Équipes, agents, compétences
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model MaintenanceTeam {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  color       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agents MaintenanceAgentProfile[]
+}
+
+model MaintenanceSkill {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique
+  code     String  @unique
+  isActive Boolean @default(true)
+
+  agents                 MaintenanceAgentSkill[]
+  certificationLinks     MaintenanceCertificationSkill[]
+  safetyRuleRequirements MaintenanceSafetyRuleSkillRequirement[]
+}
+
+model MaintenanceAgentProfile {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @unique
+  teamId             Int?
+  employeeCode       String?  @unique
+  level              String // JUNIOR | CONFIRMED | SENIOR | EXPERT
+  shift              String // DAY | NIGHT | MORNING | AFTERNOON | ON_CALL
+  availabilityStatus String   @default("AVAILABLE")
+  mainSpecialty      String?
+  canHandleCritical  Boolean  @default(false)
+  maxActiveTickets   Int      @default(5)
+  isOnCall           Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User             @relation(fields: [userId], references: [id])
+  team MaintenanceTeam? @relation(fields: [teamId], references: [id])
+
+  skills         MaintenanceAgentSkill[]
+  certifications MaintenanceAgentCertification[]
+
+  // index ajoutes (perf) : filtres / jointures frequents
+  @@index([teamId])
+  @@index([availabilityStatus])
+}
+
+model MaintenanceAgentSkill {
+  id             Int @id @default(autoincrement())
+  agentProfileId Int
+  skillId        Int
+  level          Int @default(1)
+
+  agentProfile MaintenanceAgentProfile @relation(fields: [agentProfileId], references: [id], onDelete: Cascade)
+  skill        MaintenanceSkill        @relation(fields: [skillId], references: [id])
+
+  @@unique([agentProfileId, skillId])
+}

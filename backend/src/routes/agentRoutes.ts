@@ -3,8 +3,12 @@ import { z } from "zod";
 import { authenticate, authorize } from "../middleware/auth";
 import { agentController } from "../controllers/agentController";
 import { registry } from "../config/swagger";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const agentSkillSchema = z.object({
   skillId: z.number().int().positive(),
