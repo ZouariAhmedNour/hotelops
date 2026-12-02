@@ -4,8 +4,12 @@ import { z } from "zod";
 import * as locationController from "../controllers/locationController";
 import { registry } from "../config/swagger";
 import { authenticate, authorize } from "../middleware/auth";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const locationIdParamSchema = z.object({
   id: z.coerce.number(),
@@ -150,7 +154,7 @@ router.use(authenticate);
 
 router.get(
   "/",
-  authorize("ADMIN", "CHEF_MAINT", "RECEPTION", "MAINTENANCE_AGENT", "USER"),
+  authorize("ADMIN", "CHEF_MAINT", "RECEPTION", "MAINTENANCE_AGENT", "MAINTENANCE", "USER", "CLIENT"),
   locationController.list
 );
 

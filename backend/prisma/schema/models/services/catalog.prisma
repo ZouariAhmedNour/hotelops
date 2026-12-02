@@ -1,0 +1,97 @@
+// Module services — catalogue générique (tronc commun)
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model ServiceCategory {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  domain      String // ROOM_SERVICE | RESTAURANT | SPA | PLAYROOM | POOL | FITNESS | ACTIVITY | CONCIERGERIE
+  icon        String?
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items ServiceItem[]
+  slots ServiceSlot[]
+
+  @@index([domain])
+  @@index([isActive])
+}
+
+model ServiceItem {
+  id              Int      @id @default(autoincrement())
+  categoryId      Int
+  domain          String // dénormalisé depuis la catégorie
+  name            String
+  description     String?
+  photos          String[] @default([])
+  price           Decimal? @db.Decimal(10, 2)
+  priceMin        Decimal? @db.Decimal(10, 2)
+  priceMax        Decimal? @db.Decimal(10, 2)
+  durationMinutes Int?
+  prepTimeMinutes Int?
+  allergens       String[] @default([])
+  isAvailable     Boolean  @default(true)
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category        ServiceCategory         @relation(fields: [categoryId], references: [id])
+  options         ServiceItemOption[]
+  supplements     ServiceItemSupplement[]
+  slots           ServiceSlot[]
+  orderLines      ServiceOrderLine[]
+  bookings        ServiceBooking[]
+  spaTreatment    SpaTreatment?
+  restaurantTable RestaurantTable?
+
+  @@index([categoryId])
+  @@index([domain, isActive])
+}
+
+model ServiceItemOption {
+  id         Int      @id @default(autoincrement())
+  itemId     Int
+  name       String
+  priceDelta Decimal  @default(0) @db.Decimal(10, 2)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  item ServiceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+}
+
+model ServiceItemSupplement {
+  id        Int      @id @default(autoincrement())
+  itemId    Int
+  name      String
+  price     Decimal  @default(0) @db.Decimal(10, 2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  item ServiceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+}
+
+model ServiceSlot {
+  id         Int      @id @default(autoincrement())
+  itemId     Int?
+  categoryId Int?
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  capacity   Int?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  item     ServiceItem?     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@index([categoryId])
+}

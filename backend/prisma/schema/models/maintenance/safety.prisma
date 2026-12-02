@@ -1,0 +1,63 @@
+// Règles de sécurité et évaluation du risque des tickets
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model MaintenanceSafetyRule {
+  id                     Int      @id @default(autoincrement())
+  name                   String
+  code                   String   @unique
+  description            String?
+  categoryId             Int?
+  triggerKeywords        String[] @default([])
+  riskLevel              String
+  riskScore              Int      @default(0)
+  requiresCertifiedAgent Boolean  @default(false)
+  minPriorityCode        String?
+  minUrgencyLevel        Int?
+  isActive               Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  category MaintenanceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  skillRequirements         MaintenanceSafetyRuleSkillRequirement[]
+  certificationRequirements MaintenanceSafetyRuleCertificationRequirement[]
+}
+
+model MaintenanceSafetyRuleSkillRequirement {
+  id           Int @id @default(autoincrement())
+  safetyRuleId Int
+  skillId      Int
+  minimumLevel Int @default(1)
+
+  safetyRule MaintenanceSafetyRule @relation(fields: [safetyRuleId], references: [id], onDelete: Cascade)
+  skill      MaintenanceSkill      @relation(fields: [skillId], references: [id])
+
+  @@unique([safetyRuleId, skillId])
+}
+
+model MaintenanceSafetyRuleCertificationRequirement {
+  id              Int @id @default(autoincrement())
+  safetyRuleId    Int
+  certificationId Int
+
+  safetyRule    MaintenanceSafetyRule    @relation(fields: [safetyRuleId], references: [id], onDelete: Cascade)
+  certification MaintenanceCertification @relation(fields: [certificationId], references: [id])
+
+  @@unique([safetyRuleId, certificationId])
+}
+
+model MaintenanceTicketRiskAssessment {
+  id                         Int      @id @default(autoincrement())
+  ticketId                   Int      @unique
+  riskLevel                  String
+  riskScore                  Int
+  requiresCertifiedAgent     Boolean  @default(false)
+  requiredSkillCodes         String[] @default([])
+  requiredCertificationCodes String[] @default([])
+  safetyReasons              String[] @default([])
+  appliedRuleCodes           String[] @default([])
+  evaluatedAt                DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  ticket MaintenanceTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}

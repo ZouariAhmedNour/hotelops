@@ -3,6 +3,58 @@ import { z } from "zod";
 
 import { success } from "../utils/response";
 import { agentMobileService } from "../services/agentMobileService";
+import { safeText } from "../validators/common";
+import { parseBody, parseId, parseQuery } from "../utils/validate";
+
+/* ------------------------------------------------------------------ *
+ *  Validation de TOUTES les entrees de l'app agent (avant : plusieurs
+ *  champs passaient bruts au service : req.body.reason, progress, ...).
+ * ------------------------------------------------------------------ */
+
+const AVAILABILITY_STATUSES = [
+  "AVAILABLE",
+  "BUSY",
+  "BREAK",
+  "OFF_DUTY",
+  "OFFLINE",
+  "ON_LEAVE",
+  "ON_CALL",
+] as const;
+
+const tasksQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  statusCode: z.string().trim().max(40).regex(/^[A-Za-z_]+$/).optional(),
+});
+
+const reasonSchema = z.object({ reason: safeText(1, 1000).optional() });
+
+const progressSchema = z.object({
+  progress: z.coerce.number().int().min(0).max(100),
+  note: safeText(1, 1000).optional(),
+});
+
+const noteSchema = z.object({
+  comment: safeText(1, 2000),
+  isInternal: z
+    .union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")])
+    .optional(),
+});
+
+const photoMetaSchema = z.object({
+  photoType: z.enum(["BEFORE", "DURING", "AFTER", "PROOF"]).optional(),
+  caption: safeText(1, 300).optional(),
+});
+
+const availabilitySchema = z.object({
+  availabilityStatus: z.enum(AVAILABILITY_STATUSES),
+});
+
+const materialSchema = z.object({
+  name: safeText(1, 150),
+  quantity: z.coerce.number().int().min(1).max(10_000),
+  unit: safeText(1, 30).optional(),
+});
 
 type AuthRequest = Request & {
   user?: {
@@ -26,48 +78,28 @@ const getUserId = (req: AuthRequest) => {
 };
 
 const resolveSchema = z.object({
-  resolutionNote: z.string().trim().min(1),
-  timeSpentMinutes: z.coerce.number().int().nonnegative().optional(),
-  materialsUsed: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1),
-        quantity: z.coerce.number().int().min(1),
-        unit: z.string().trim().optional(),
-      })
-    )
-    .optional(),
+  resolutionNote: safeText(1, 5000),
+  timeSpentMinutes: z.coerce.number().int().nonnegative().max(100_000).optional(),
+  materialsUsed: z.array(materialSchema).max(50).optional(),
 });
 
 const partialResolveSchema = z.object({
-  temporaryFixNote: z.string().trim().min(3),
-  followUpTitle: z.string().trim().min(3).max(200).optional(),
-  followUpDescription: z.string().trim().min(5).max(5000),
+  temporaryFixNote: safeText(3, 5000),
+  followUpTitle: safeText(3, 200).optional(),
+  followUpDescription: safeText(5, 5000),
 
   followUpPriorityId: z.coerce.number().int().positive().optional(),
   followUpCategoryId: z.coerce.number().int().positive().optional(),
 
   requiresExpertIntervention: z.boolean().optional(),
 
-  expertReason: z.string().trim().min(3).max(2000),
+  expertReason: safeText(3, 2000),
 
-  recommendedSpecialty: z
-    .string()
-    .trim()
-    .max(150)
-    .optional(),
+  recommendedSpecialty: safeText(1, 150).optional(),
 
-  timeSpentMinutes: z.coerce.number().int().nonnegative().optional(),
+  timeSpentMinutes: z.coerce.number().int().nonnegative().max(100_000).optional(),
 
-  materialsUsed: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1),
-        quantity: z.coerce.number().int().min(1),
-        unit: z.string().trim().optional(),
-      })
-    )
-    .optional(),
+  materialsUsed: z.array(materialSchema).max(50).optional(),
 });
 
 export const agentMobileController = {
@@ -104,13 +136,7 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.getTasks(
         getUserId(req),
-        {
-          page: Number(req.query.page || 1),
-          limit: Number(req.query.limit || 20),
-          statusCode: req.query.statusCode
-            ? String(req.query.statusCode)
-            : undefined,
-        }
+        parseQuery(tasksQuerySchema, req.query)
       );
 
       return success(res, data);
@@ -127,7 +153,7 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.getTaskById(
         getUserId(req),
-        Number(req.params.id)
+        parseId(req.params.id)
       );
 
       return success(res, data);
@@ -144,7 +170,7 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.acceptTask(
         getUserId(req),
-        Number(req.params.id)
+        parseId(req.params.id)
       );
 
       return success(res, data, "Intervention acceptée");
@@ -161,7 +187,7 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.startTask(
         getUserId(req),
-        Number(req.params.id)
+        parseId(req.params.id)
       );
 
       return success(res, data, "Intervention démarrée");
@@ -178,8 +204,8 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.pauseTask(
         getUserId(req),
-        Number(req.params.id),
-        req.body.reason
+        parseId(req.params.id),
+        parseBody(reasonSchema, req.body ?? {}).reason
       );
 
       return success(res, data, "Intervention mise en pause");
@@ -196,8 +222,8 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.pendingParts(
         getUserId(req),
-        Number(req.params.id),
-        req.body.reason
+        parseId(req.params.id),
+        parseBody(reasonSchema, req.body ?? {}).reason
       );
 
       return success(res, data, "Ticket mis en attente de pièces");
@@ -214,8 +240,8 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.needHelp(
         getUserId(req),
-        Number(req.params.id),
-        req.body.reason
+        parseId(req.params.id),
+        parseBody(reasonSchema, req.body ?? {}).reason
       );
 
       return success(res, data, "Demande d’aide envoyée");
@@ -230,11 +256,13 @@ export const agentMobileController = {
     next: NextFunction
   ) => {
     try {
+      const body = parseBody(progressSchema, req.body);
+
       const data = await agentMobileService.updateProgress(
         getUserId(req),
-        Number(req.params.id),
-        Number(req.body.progress),
-        req.body.note
+        parseId(req.params.id),
+        body.progress,
+        body.note
       );
 
       return success(res, data, "Progression mise à jour");
@@ -253,7 +281,7 @@ export const agentMobileController = {
 
       const data = await agentMobileService.resolveTask(
         getUserId(req),
-        Number(req.params.id),
+        parseId(req.params.id),
         body
       );
 
@@ -273,7 +301,7 @@ export const agentMobileController = {
 
       const data = await agentMobileService.partialResolveTask(
         getUserId(req),
-        Number(req.params.id),
+        parseId(req.params.id),
         body
       );
 
@@ -295,11 +323,8 @@ export const agentMobileController = {
     try {
       const data = await agentMobileService.addNote(
         getUserId(req),
-        Number(req.params.id),
-        {
-          comment: req.body.comment,
-          isInternal: req.body.isInternal,
-        }
+        parseId(req.params.id),
+        parseBody(noteSchema, req.body)
       );
 
       return success(res, data, "Note ajoutée", 201);
@@ -325,12 +350,9 @@ export const agentMobileController = {
 
       const data = await agentMobileService.addPhoto(
         getUserId(req),
-        Number(req.params.id),
+        parseId(req.params.id),
         req.file,
-        {
-          photoType: req.body.photoType,
-          caption: req.body.caption,
-        }
+        parseBody(photoMetaSchema, req.body ?? {})
       );
 
       return success(res, data, "Photo ajoutée", 201);
@@ -345,9 +367,7 @@ export const agentMobileController = {
     next: NextFunction
   ) => {
     try {
-      const availabilityStatus = String(
-        req.body.availabilityStatus || ""
-      );
+      const { availabilityStatus } = parseBody(availabilitySchema, req.body);
 
       const data = await agentMobileService.updateAvailability(
         getUserId(req),

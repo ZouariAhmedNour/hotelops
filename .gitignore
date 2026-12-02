@@ -1,0 +1,12 @@
+# Dumps / sauvegardes de base de données : ne JAMAIS les versionner
+*.dump
+*.backup
+*.dump.enc
+*.sql.gz
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+backend/tests/security/last-report.json

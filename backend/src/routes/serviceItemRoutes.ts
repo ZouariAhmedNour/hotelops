@@ -6,9 +6,16 @@ import { STAFF_ROLES, TIME_PATTERN } from '../types/service.types';
 import { ah } from '../utils/asyncHandler';
 import * as serviceItemController from '../controllers/serviceItemController';
 import { registry } from '../config/swagger';
-import { upload } from '../config/multer';
+import { upload, verifyUploads } from '../config/multer';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
+router.param('slotId', numericIdParam);
+router.param('optionId', numericIdParam);
+router.param('supplementId', numericIdParam);
 
 const serviceItemSchema = z.object({
   categoryId: z.number().int().positive(),
@@ -280,7 +287,7 @@ router.post(
   '/:id/photos',
   authenticate,
   authorize(...STAFF_ROLES),
-  upload.single('photo'),
+  upload.single('photo'), verifyUploads,
   ah(serviceItemController.addPhoto),
 );
 router.delete(

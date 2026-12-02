@@ -1,0 +1,52 @@
+// Équipements et leur rattachement aux localisations / tickets
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model MaintenanceAsset {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  category    String?
+  icon        String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  locationAssets LocationAsset[]
+  ticketAssets   MaintenanceTicketAsset[]
+
+  @@index([isActive])
+  @@index([category])
+}
+
+model LocationAsset {
+  id         Int      @id @default(autoincrement())
+  locationId Int
+  assetId    Int
+  quantity   Int      @default(1)
+  label      String?
+  notes      String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  location Location         @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  asset    MaintenanceAsset @relation(fields: [assetId], references: [id])
+
+  @@unique([locationId, assetId])
+  @@index([locationId, isActive])
+  @@index([assetId])
+}
+
+model MaintenanceTicketAsset {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int
+  assetId   Int
+  createdAt DateTime @default(now())
+
+  ticket MaintenanceTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  asset  MaintenanceAsset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@unique([ticketId, assetId])
+  @@index([assetId])
+}

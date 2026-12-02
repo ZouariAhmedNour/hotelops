@@ -735,20 +735,27 @@ export const agentService = {
     const eligibleAgents: any[] = [];
     const blockedAgents: any[] = [];
 
+    // Charge active de TOUS les agents en une seule requete GROUP BY
+    // (avant : un COUNT par agent dans la boucle = probleme N+1).
+    const activeCounts = await prisma.maintenanceTicket.groupBy({
+      by: ["assignedToUserId"],
+      where: {
+        assignedToUserId: { in: agents.map((agent) => agent.userId) },
+        status: { isFinal: false },
+      },
+      _count: { _all: true },
+    });
+    const activeByUser = new Map(
+      activeCounts.map((row) => [row.assignedToUserId, row._count._all])
+    );
+
     for (const agent of agents) {
       const safety = evaluateAgentSafetyEligibility(
         agent,
         safetyAssessment
       );
 
-      const activeTickets = await prisma.maintenanceTicket.count({
-        where: {
-          assignedToUserId: agent.userId,
-          status: {
-            isFinal: false,
-          },
-        },
-      });
+      const activeTickets = activeByUser.get(agent.userId) ?? 0;
 
       const loadPct =
         agent.maxActiveTickets > 0

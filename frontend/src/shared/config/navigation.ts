@@ -11,6 +11,7 @@ import {
   QrCode,
   MapPinned,
   PackageSearch,
+  ConciergeBell,
 } from "lucide-react";
 
 import { ROUTES } from "./routes";
@@ -65,6 +66,25 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
       ROLES.RECEPTION,
       ROLES.CHEF_MAINT,
       ROLES.MAINTENANCE_AGENT,
+    ],
+  },
+  {
+    label: "Services clients",
+    path: ROUTES.SERVICES,
+    icon: ConciergeBell,
+    section: "operations",
+    allowedRoles: [ROLES.ADMIN, ROLES.RECEPTION],
+    children: [
+      {
+        label: "Suivi en temps réel",
+        path: ROUTES.SERVICES,
+        allowedRoles: [ROLES.ADMIN, ROLES.RECEPTION],
+      },
+      {
+        label: "Catalogue",
+        path: ROUTES.SERVICES_CATALOG,
+        allowedRoles: [ROLES.ADMIN, ROLES.RECEPTION],
+      },
     ],
   },
   {

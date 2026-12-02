@@ -28,6 +28,42 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  // 1 bis. Erreurs du parseur JSON / limites de taille (body-parser)
+  const httpErr = err as { type?: string; status?: number; statusCode?: number; code?: string; message?: string };
+  if (httpErr?.type === 'entity.parse.failed') {
+    sendError(res, 'JSON invalide', 400);
+    return;
+  }
+  if (httpErr?.type === 'entity.too.large') {
+    sendError(res, 'Requête trop volumineuse', 413);
+    return;
+  }
+
+  // 1 ter. Erreurs Multer (upload)
+  if (err instanceof Error && err.name === 'MulterError') {
+    const status = httpErr.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    sendError(res, status === 413 ? 'Fichier trop volumineux' : 'Upload invalide', status);
+    return;
+  }
+  if (err instanceof Error && err.message === 'Type de fichier non autorisé') {
+    sendError(res, err.message, 415);
+    return;
+  }
+
+  // 1 quater. Anciennes erreurs « Object.assign(new Error(msg), { statusCode }) »
+  // encore utilisees dans plusieurs services : sans ce bloc, un 404 metier
+  // devenait une 500 « Erreur serveur » en production.
+  const legacyStatus = httpErr?.statusCode ?? httpErr?.status;
+  if (
+    err instanceof Error &&
+    typeof legacyStatus === 'number' &&
+    legacyStatus >= 400 &&
+    legacyStatus < 500
+  ) {
+    sendError(res, err.message, legacyStatus);
+    return;
+  }
+
   // 2. Erreurs Prisma connues
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     switch (err.code) {

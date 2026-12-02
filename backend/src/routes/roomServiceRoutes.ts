@@ -5,8 +5,12 @@ import { STAFF_ROLES, SERVICE_ORDER_STATUSES } from '../types/service.types';
 import { ah } from '../utils/asyncHandler';
 import * as roomServiceController from '../controllers/roomServiceController';
 import { registry } from '../config/swagger';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const roomServiceOrderSchema = z.object({
   roomNumber: z.string().min(1),

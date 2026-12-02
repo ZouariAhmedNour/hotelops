@@ -1,0 +1,28 @@
+// Localisations de l'hôtel
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model Location {
+  id Int @id @default(autoincrement())
+
+  name String
+  code String @unique
+
+  type  String // ROOM | FLOOR | COMMON_AREA | SERVICE_AREA | OUTDOOR | PARKING | OTHER
+  zone  String? // Hébergement | Réception | Loisirs | Service | Extérieur
+  floor String? // RDC | 1 | 2 | 3 | Sous-sol | Extérieur
+
+  roomNumber  String?
+  description String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tickets        MaintenanceTicket[]
+  qrCodes        LocationQrCode[]
+  locationAssets LocationAsset[]
+
+  // index ajoutes (perf) : filtres / jointures frequents
+  @@index([type, isActive])
+}

@@ -35,6 +35,8 @@ import LocationManagementPage from "../../features/locations/pages/LocationManag
 import MaintenanceCertificationsPage from "../../features/maintenance-staff/pages/MaintenanceCertificationsPage";
 import AssetManagementPage from "../../features/assets/pages/AssetManagementPage";
 import LocationHistoryPage from "../../features/locations/pages/LocationHistoryPage";
+import ServicesDashboardPage from "../../features/services/pages/ServicesDashboardPage";
+import ServiceCatalogPage from "../../features/services/pages/ServiceCatalogPage";
 
 const AppRouter = () => {
   return (
@@ -89,6 +91,19 @@ const AppRouter = () => {
               <Route
                 path={ROUTES.HOUSEKEEPING}
                 element={<HousekeepingPage />}
+              />
+            </Route>
+
+            {/* Module services : mêmes rôles que STAFF_ROLES côté backend */}
+            <Route
+              element={
+                <RoleGuard allowedRoles={[ROLES.ADMIN, ROLES.RECEPTION]} />
+              }
+            >
+              <Route path={ROUTES.SERVICES} element={<ServicesDashboardPage />} />
+              <Route
+                path={ROUTES.SERVICES_CATALOG}
+                element={<ServiceCatalogPage />}
               />
             </Route>
 

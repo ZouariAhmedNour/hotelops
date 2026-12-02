@@ -1068,35 +1068,17 @@ export const getStatsOverview = async () => {
       },
     }),
 
-    prisma.maintenanceTicket.findMany({
-      where: {
-        resolvedAt: {
-          not: null,
-        },
-      },
-      select: {
-        createdAt: true,
-        resolvedAt: true,
-      },
-    }),
+    // Moyenne calculee PAR POSTGRES : avant, tous les tickets resolus etaient
+    // charges en memoire Node puis moyennes en JS (O(n) en reseau + RAM).
+    // Requete parametree (tagged template) : aucune injection possible.
+    prisma.$queryRaw<{ avg_hours: number | null }[]>`
+      SELECT AVG(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600)::float8 AS avg_hours
+      FROM "MaintenanceTicket"
+      WHERE "resolvedAt" IS NOT NULL
+    `,
   ]);
 
-  let averageResolutionHours = 0;
-
-  if (resolutionData.length > 0) {
-    const totalHours = resolutionData.reduce((acc, ticket) => {
-      if (!ticket.resolvedAt) {
-        return acc;
-      }
-
-      return (
-        acc +
-        (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / 3600000
-      );
-    }, 0);
-
-    averageResolutionHours = Math.round(totalHours / resolutionData.length);
-  }
+  const averageResolutionHours = Math.round(resolutionData[0]?.avg_hours ?? 0);
 
   return {
     total,
@@ -1111,7 +1093,9 @@ export const getStatsOverview = async () => {
 };
 
 export const getStatsCharts = async () => {
-  const byStatus = await prisma.maintenanceStatus.findMany({
+  // Les 3 agregats sont independants : en parallele plutot qu'en sequence.
+  const [byStatus, byPriority, byCategory] = await Promise.all([
+  prisma.maintenanceStatus.findMany({
     select: {
       id: true,
       name: true,
@@ -1126,9 +1110,9 @@ export const getStatsCharts = async () => {
     orderBy: {
       id: "asc",
     },
-  });
+  }),
 
-  const byPriority = await prisma.maintenancePriority.findMany({
+  prisma.maintenancePriority.findMany({
     select: {
       id: true,
       name: true,
@@ -1142,9 +1126,9 @@ export const getStatsCharts = async () => {
     orderBy: {
       sortOrder: "asc",
     },
-  });
+  }),
 
-  const byCategory = await prisma.maintenanceCategory.findMany({
+  prisma.maintenanceCategory.findMany({
     select: {
       id: true,
       name: true,
@@ -1158,7 +1142,8 @@ export const getStatsCharts = async () => {
     orderBy: {
       name: "asc",
     },
-  });
+  }),
+  ]);
 
   return {
     byStatus: byStatus.map((item) => ({
@@ -1185,6 +1170,8 @@ export const getStatsCharts = async () => {
   };
 };
 
+const KANBAN_TICKETS_PER_STATUS = 100;
+
 export const getKanban = async () => {
   const statuses = await prisma.maintenanceStatus.findMany({
     orderBy: {
@@ -1196,6 +1183,9 @@ export const getKanban = async () => {
         orderBy: {
           createdAt: "desc",
         },
+        // Borne par colonne : sans « take », le kanban chargeait TOUS les tickets
+        // de l'historique avec leurs relations (requete de plus en plus lente).
+        take: KANBAN_TICKETS_PER_STATUS,
       },
     },
   });

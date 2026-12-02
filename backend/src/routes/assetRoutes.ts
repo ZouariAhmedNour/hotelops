@@ -4,8 +4,12 @@ import { z } from "zod";
 import * as assetController from "../controllers/assetController";
 import { registry } from "../config/swagger";
 import { authenticate, authorize } from "../middleware/auth";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const assetSchema = z.object({
   name: z.string(),

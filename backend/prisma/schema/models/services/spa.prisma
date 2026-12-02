@@ -1,0 +1,44 @@
+// Module services — extension SPA
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model SpaTreatment {
+  id                   Int      @id @default(autoincrement())
+  itemId               Int      @unique
+  genderPreference     String   @default("NO_PREFERENCE")
+  allowTherapistChoice Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  item       ServiceItem             @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  therapists SpaTreatmentTherapist[]
+
+  @@index([genderPreference])
+}
+
+model SpaTherapist {
+  id        Int      @id @default(autoincrement())
+  firstName String
+  lastName  String
+  gender    String
+  photo     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  treatments SpaTreatmentTherapist[]
+  bookings   ServiceBooking[]
+
+  @@index([gender, isActive])
+}
+
+model SpaTreatmentTherapist {
+  id          Int @id @default(autoincrement())
+  treatmentId Int
+  therapistId Int
+
+  treatment SpaTreatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+  therapist SpaTherapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+
+  @@unique([treatmentId, therapistId])
+  @@index([therapistId])
+}

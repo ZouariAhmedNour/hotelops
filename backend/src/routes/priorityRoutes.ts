@@ -5,8 +5,13 @@ import * as priorityController
 
 import { z } from 'zod';
 import { registry } from '../config/swagger';
+import { authenticate, requireAdmin } from '../middleware/auth';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 // 🔹 Schemas
 
@@ -114,14 +119,13 @@ registry.registerPath({
 
 // 🔹 Routes
 
-router.post('/', priorityController.create);
+// Lecture : tout utilisateur connecte. Ecriture : ADMIN (routes publiques auparavant).
+router.use(authenticate);
 
+router.post('/', requireAdmin, priorityController.create);
 router.get('/', priorityController.list);
-
 router.get('/:id', priorityController.getOne);
-
-router.put('/:id', priorityController.update);
-
-router.delete('/:id', priorityController.remove);
+router.put('/:id', requireAdmin, priorityController.update);
+router.delete('/:id', requireAdmin, priorityController.remove);
 
 export default router;

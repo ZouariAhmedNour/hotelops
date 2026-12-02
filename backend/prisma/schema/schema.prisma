@@ -1,0 +1,22 @@
+// prisma/schema/schema.prisma
+// ============================================================
+// HotelOps — point d'entrée du schéma Prisma
+// Les modèles sont répartis par domaine dans prisma/schema/models/** :
+//   auth/         rôles, utilisateurs
+//   locations/    localisations, QR codes, signalements publics
+//   maintenance/  tickets, référentiels, équipes, certifications, sécurité, équipements
+//   services/     catalogue, spa, restaurant, commandes, réservations
+// Prisma charge tous les fichiers .prisma du dossier prisma/schema/ (voir "prisma.schema"
+// dans package.json). Les migrations restent dans prisma/migrations : Prisma 5 les
+// cherche à côté du dossier de schéma (dirname("prisma/schema") = "prisma").
+// ============================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["prismaSchemaFolder"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

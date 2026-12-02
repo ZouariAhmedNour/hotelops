@@ -167,15 +167,22 @@ export async function listBookings(params: ListBookingsParams) {
  * `allowedDomains` empêche le routeur SPA de lire une réservation restaurant
  * en changeant simplement l'id dans l'URL.
  */
-export async function getBookingById(id: number, allowedDomains?: readonly string[]) {
-  const booking = await prisma.serviceBooking.findUnique({
-    where: { id },
+export async function getBookingById(
+  id: number,
+  allowedDomains?: readonly string[],
+  ownerUserId?: number,
+) {
+  const booking = await prisma.serviceBooking.findFirst({
+    where: {
+      id,
+      ...(allowedDomains ? { domain: { in: [...allowedDomains] } } : {}),
+      // Client : uniquement ses propres reservations. On repond 404 (et non 403)
+      // pour ne pas reveler l'existence d'une reservation d'un autre client.
+      ...(ownerUserId !== undefined ? { userId: ownerUserId } : {}),
+    },
     select: bookingDetailSelect,
   });
   if (!booking) throw notFound('Réservation introuvable');
-  if (allowedDomains && !allowedDomains.includes(booking.domain)) {
-    throw notFound('Réservation introuvable');
-  }
   return booking;
 }
 

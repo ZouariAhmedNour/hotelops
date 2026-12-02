@@ -9,6 +9,7 @@
     "start": "node dist/server.js"
   },
   "prisma": {
+    "schema": "prisma/schema",
     "seed": "tsx prisma/seed.ts"
   },
   "keywords": [],

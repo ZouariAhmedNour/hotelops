@@ -11,7 +11,8 @@ import {
 } from '../validators/serviceValidators';
 import { GENERIC_BOOKING_DOMAINS } from '../types/service.types';
 import { parseBody, parseId, parseQuery } from '../utils/validate';
-import { currentUserId, mineFilter } from '../utils/requestUser';
+import { currentUserId, mineFilter, ownerScope } from '../utils/requestUser';
+import { publishServiceEvent } from '../services/serviceEventBus';
 import { success } from '../utils/response';
 
 export async function list(req: AuthRequest, res: Response): Promise<void> {
@@ -33,6 +34,7 @@ export async function getById(req: AuthRequest, res: Response): Promise<void> {
   const booking = await serviceBookingService.getBookingById(
     parseId(req.params.id),
     GENERIC_BOOKING_DOMAINS,
+    ownerScope(req),
   );
   success(res, booking);
 }
@@ -43,6 +45,7 @@ export async function create(req: AuthRequest, res: Response): Promise<void> {
     ...data,
     userId: currentUserId(req),
   });
+  publishServiceEvent({ type: 'booking.created', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, 'Réservation enregistrée', 201);
 }
 
@@ -56,5 +59,6 @@ export async function updateStatus(req: AuthRequest, res: Response): Promise<voi
     cancelReason: data.cancelReason,
     allowedDomains: GENERIC_BOOKING_DOMAINS,
   });
+  publishServiceEvent({ type: 'booking.updated', id: booking.id, reference: booking.bookingNumber, domain: booking.domain, status: booking.status });
   success(res, booking, `Réservation passée en ${data.status}`);
 }

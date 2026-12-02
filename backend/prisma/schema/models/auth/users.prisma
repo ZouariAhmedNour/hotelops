@@ -1,0 +1,48 @@
+// Rôles et comptes utilisateurs (staff + clients)
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  code        String  @unique // ADMIN | RECEPTION | CHEF_MAINT | MAINTENANCE_AGENT
+  description String?
+
+  users User[]
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  roleId       Int
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  role Role @relation(fields: [roleId], references: [id])
+
+  reportedTickets  MaintenanceTicket[] @relation("ReportedBy")
+  assignedTickets  MaintenanceTicket[] @relation("AssignedTo")
+  validatedTickets MaintenanceTicket[] @relation("ValidatedBy")
+
+  comments    MaintenanceComment[]
+  attachments MaintenanceAttachment[]
+
+  assignmentsGiven    MaintenanceAssignment[] @relation("AssignedBy")
+  assignmentsReceived MaintenanceAssignment[] @relation("AssignedTo")
+
+  ticketEvents MaintenanceTicketEvent[]
+  agentProfile MaintenanceAgentProfile?
+
+  qrCodesCreated LocationQrCode[] @relation("QrCodeCreatedBy")
+
+  serviceOrders        ServiceOrder[]        @relation("ServiceOrderUser")
+  serviceOrderEvents   ServiceOrderEvent[]   @relation("ServiceOrderEventUser")
+  serviceBookings      ServiceBooking[]      @relation("ServiceBookingUser")
+  serviceBookingEvents ServiceBookingEvent[] @relation("ServiceBookingEventUser")
+
+  // index ajoutes (perf) : filtres / jointures frequents
+  @@index([roleId])
+}

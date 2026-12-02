@@ -7,10 +7,14 @@ import {
   requireMaintenance,
   requireManager,
 } from "../middleware/auth";
-import { upload } from "../config/multer";
+import { upload, verifyUploads } from "../config/multer";
 import { registry } from "../config/swagger";
+import { numericIdParam } from "../middleware/security";
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const assignSchema = z.object({
   assignedToUserId: z.coerce.number(),
@@ -261,9 +265,11 @@ router.get("/stats/overview", requireManager, ticketController.statsOverview);
 router.get("/stats/charts", requireManager, ticketController.statsCharts);
 router.get("/kanban", requireManager, ticketController.kanban);
 
-router.post("/", upload.array("files", 10), ticketController.create);
+router.post("/", upload.array("files", 10), verifyUploads, ticketController.create);
 
 router.get("/", requireManager, ticketController.list);
+// getOne / comments / attachments : personnel, ou client auteur du ticket
+// (controle fait dans le controleur, voir assertTicketAccess).
 router.get("/:id", ticketController.getOne);
 
 router.post("/:id/assign", requireManager, ticketController.assign);
@@ -278,7 +284,7 @@ router.post("/:id/comments", ticketController.addComment);
 
 router.post(
   "/:id/attachments",
-  upload.single("file"),
+  upload.single("file"), verifyUploads,
   ticketController.addAttachment
 );
 

@@ -3,7 +3,71 @@ import { z } from "zod";
 
 import * as ticketService from "../services/ticketService";
 import { success } from "../utils/response";
-import type { AuthRequest } from "../middleware/auth";
+import { STAFF_ROLE_CODES, type AuthRequest } from "../middleware/auth";
+import { prisma } from "../config/prisma";
+import { notFound } from "../utils/appError";
+import { parseId, parseQuery } from "../utils/validate";
+import { safeText } from "../validators/common";
+
+/* ------------------------------------------------------------------ *
+ *  Controle d'acces fin : un CLIENT ne voit que les tickets qu'il a
+ *  lui-meme signales, et jamais les commentaires internes.
+ * ------------------------------------------------------------------ */
+
+const isStaff = (req: AuthRequest): boolean =>
+  !!req.user && (STAFF_ROLE_CODES as readonly string[]).includes(req.user.roleCode);
+
+async function assertTicketAccess(req: AuthRequest, ticketId: number): Promise<void> {
+  if (isStaff(req)) return;
+  const ticket = await prisma.maintenanceTicket.findUnique({
+    where: { id: ticketId },
+    select: { reportedByUserId: true },
+  });
+  // 404 plutot que 403 : on ne confirme pas l'existence d'un ticket d'autrui.
+  if (!ticket || ticket.reportedByUserId !== req.user?.userId) {
+    throw notFound("Ticket introuvable");
+  }
+}
+
+/** Query de liste : whitelist des tris + pagination plafonnee (anti-DoS). */
+const SORTABLE_FIELDS = [
+  "createdAt",
+  "updatedAt",
+  "dueAt",
+  "ticketNumber",
+  "title",
+  "progress",
+  "urgencyLevel",
+  "resolvedAt",
+] as const;
+
+const optionalId = z.coerce.number().int().positive().max(2_147_483_647).optional();
+const boolString = z.enum(["true", "false"]).optional();
+const isoDate = z
+  .string()
+  .max(40)
+  .refine((value) => !Number.isNaN(Date.parse(value)), "Date invalide")
+  .optional();
+
+const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  statusId: optionalId,
+  priorityId: optionalId,
+  assignedToUserId: optionalId,
+  locationId: optionalId,
+  categoryId: optionalId,
+  statusCode: z.string().trim().max(40).regex(/^[A-Za-z_]*$/).optional(),
+  priorityCode: z.string().trim().max(40).regex(/^[A-Za-z_]*$/).optional(),
+  search: z.string().trim().max(100).optional(),
+  unassignedOnly: boolString,
+  overdueOnly: boolString,
+  reportedFrom: z.string().trim().max(40).optional(),
+  dateFrom: isoDate,
+  dateTo: isoDate,
+  sortBy: z.enum(SORTABLE_FIELDS).optional(),
+  sortOrder: z.enum(["asc", "desc"]).optional(),
+});
 
 const parseAssetIds = (value: unknown) => {
   if (value === undefined || value === null || value === "") {
@@ -36,12 +100,12 @@ const parseAssetIds = (value: unknown) => {
 };
 
 const createSchema = z.object({
-  title: z.string().min(3),
-  description: z.string().min(5),
+  title: safeText(3, 150),
+  description: safeText(5, 5000),
   locationId: z.coerce.number().int().positive(),
   categoryId: z.coerce.number().int().positive(),
   priorityId: z.coerce.number().int().positive(),
-  reportedFrom: z.string().optional(),
+  reportedFrom: z.enum(["mobile", "web", "reception"]).optional(),
   urgencyLevel: z.coerce.number().int().min(1).max(5).optional(),
   assetIds: z.preprocess(
     parseAssetIds,
@@ -51,23 +115,31 @@ const createSchema = z.object({
 
 const assignSchema = z.object({
   assignedToUserId: z.coerce.number().int().positive(),
-  note: z.string().optional(),
+  note: safeText(1, 1000).optional(),
 });
 
 const changeStatusSchema = z.object({
-  statusCode: z.string().min(1),
-  message: z.string().optional(),
+  statusCode: z.string().trim().min(1).max(40).regex(/^[A-Za-z_]+$/),
+  message: safeText(1, 2000).optional(),
 });
 
 const commentSchema = z.object({
-  comment: z.string().min(1),
-  isInternal: z.coerce.boolean().optional(),
+  comment: safeText(1, 2000),
+  // z.coerce.boolean() transformerait la chaine "false" en true : on parse explicitement.
+  isInternal: z
+    .union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")])
+    .optional(),
+});
+
+const attachmentSchema = z.object({
+  photoType: z.enum(["BEFORE", "DURING", "AFTER", "PROOF"]).optional(),
+  caption: safeText(1, 300).optional(),
 });
 
 const materialSchema = z.object({
-  name: z.string().min(1),
-  quantity: z.coerce.number().int().positive().optional(),
-  unit: z.string().optional(),
+  name: safeText(1, 150),
+  quantity: z.coerce.number().int().positive().max(10_000).optional(),
+  unit: safeText(1, 30).optional(),
 });
 
 export const create = async (
@@ -103,7 +175,17 @@ export const list = async (
   next: NextFunction
 ) => {
   try {
-    const result = await ticketService.listTickets(req.query as any);
+    const query = parseQuery(listQuerySchema, req.query);
+    const result = await ticketService.listTickets({
+      ...query,
+      page: query.page?.toString(),
+      limit: query.limit?.toString(),
+      statusId: query.statusId?.toString(),
+      priorityId: query.priorityId?.toString(),
+      assignedToUserId: query.assignedToUserId?.toString(),
+      locationId: query.locationId?.toString(),
+      categoryId: query.categoryId?.toString(),
+    });
 
     return success(res, result);
   } catch (error) {
@@ -112,12 +194,23 @@ export const list = async (
 };
 
 export const getOne = async (
-  req: Request,
+  req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    const ticket = await ticketService.getTicketById(Number(req.params.id));
+    const ticketId = parseId(req.params.id);
+    await assertTicketAccess(req, ticketId);
+
+    const ticket = await ticketService.getTicketById(ticketId);
+
+    if (!isStaff(req) && Array.isArray((ticket as { comments?: unknown }).comments)) {
+      const withComments = ticket as typeof ticket & { comments: { isInternal: boolean }[] };
+      return success(res, {
+        ...withComments,
+        comments: withComments.comments.filter((comment) => !comment.isInternal),
+      });
+    }
 
     return success(res, ticket);
   } catch (error) {
@@ -191,13 +284,17 @@ export const addComment = async (
       });
     }
 
+    const ticketId = parseId(req.params.id);
+    // Validation AVANT tout acces base : une saisie piegee est refusee sans requete SQL.
     const body = commentSchema.parse(req.body);
+    await assertTicketAccess(req, ticketId);
 
     const comment = await ticketService.addComment(
-      Number(req.params.id),
+      ticketId,
       req.user.userId,
       body.comment,
-      body.isInternal ?? false
+      // Un client ne peut jamais ecrire un commentaire « interne ».
+      isStaff(req) ? body.isInternal ?? false : false
     );
 
     return success(res, comment, "Commentaire ajouté", 201);
@@ -224,12 +321,16 @@ export const addAttachment = async (
       });
     }
 
+    const ticketId = parseId(req.params.id);
+    const meta = attachmentSchema.parse(req.body);
+    await assertTicketAccess(req, ticketId);
+
     const attachment = await ticketService.addAttachment(
-      Number(req.params.id),
+      ticketId,
       req.user.userId,
       req.file,
-      req.body.photoType,
-      req.body.caption
+      meta.photoType,
+      meta.caption
     );
 
     return success(res, attachment, "Pièce jointe ajoutée", 201);

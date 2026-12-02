@@ -6,8 +6,12 @@ import { STAFF_ROLES, SERVICE_DOMAINS } from '../types/service.types';
 import { ah } from '../utils/asyncHandler';
 import * as serviceCategoryController from '../controllers/serviceCategoryController';
 import { registry } from '../config/swagger';
+import { numericIdParam } from '../middleware/security';
 
 const router = Router();
+
+// Tout :id doit etre un entier positif : rejete avant d'atteindre Prisma.
+router.param('id', numericIdParam);
 
 const serviceCategorySchema = z.object({
   name: z.string().min(2),

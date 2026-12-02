@@ -1,0 +1,66 @@
+// Module services — commandes room service
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+
+model ServiceOrder {
+  id            Int       @id @default(autoincrement())
+  orderNumber   String    @unique
+  domain        String    @default("ROOM_SERVICE")
+  userId        Int?
+  roomNumber    String?
+  status        String    @default("NEW")
+  totalAmount   Decimal   @default(0) @db.Decimal(10, 2)
+  paymentMethod String?
+  isPaid        Boolean   @default(false)
+  comment       String?
+  cancelReason  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deliveredAt   DateTime?
+  cancelledAt   DateTime?
+
+  user   User?               @relation("ServiceOrderUser", fields: [userId], references: [id])
+  lines  ServiceOrderLine[]
+  events ServiceOrderEvent[]
+
+  @@index([status])
+  @@index([userId])
+  @@index([domain])
+
+  // index ajoutes (perf) : filtres / jointures frequents
+  @@index([domain, status, createdAt])
+  @@index([createdAt])
+}
+
+model ServiceOrderLine {
+  id            Int      @id @default(autoincrement())
+  orderId       Int
+  itemId        Int
+  quantity      Int      @default(1)
+  unitPrice     Decimal  @db.Decimal(10, 2)
+  optionIds     Int[]    @default([])
+  supplementIds Int[]    @default([])
+  comment       String?
+  createdAt     DateTime @default(now())
+
+  order ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item  ServiceItem  @relation(fields: [itemId], references: [id])
+
+  @@index([orderId])
+  @@index([itemId])
+}
+
+model ServiceOrderEvent {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  userId     Int?
+  type       String
+  fromStatus String?
+  toStatus   String?
+  message    String?
+  createdAt  DateTime @default(now())
+
+  order ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User?        @relation("ServiceOrderEventUser", fields: [userId], references: [id])
+
+  @@index([orderId])
+}
