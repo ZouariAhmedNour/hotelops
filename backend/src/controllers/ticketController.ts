@@ -99,14 +99,20 @@ const parseAssetIds = (value: unknown) => {
   return value;
 };
 
+/** Champ multipart vide ("") => absent. */
+const emptyToUndefined = (value: unknown) =>
+  value === "" || value === null || value === "null" || value === "undefined" ? undefined : value;
+
 const createSchema = z.object({
-  title: safeText(3, 150),
+  // Titre, catégorie et priorité deviennent facultatifs : depuis l'app mobile,
+  // c'est l'agent IA qui les déduit de la description et de l'équipement.
+  title: z.preprocess(emptyToUndefined, safeText(3, 150).optional()),
   description: safeText(5, 5000),
   locationId: z.coerce.number().int().positive(),
-  categoryId: z.coerce.number().int().positive(),
-  priorityId: z.coerce.number().int().positive(),
+  categoryId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  priorityId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
   reportedFrom: z.enum(["mobile", "web", "reception"]).optional(),
-  urgencyLevel: z.coerce.number().int().min(1).max(5).optional(),
+  urgencyLevel: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
   assetIds: z.preprocess(
     parseAssetIds,
     z.array(z.coerce.number().int().positive()).max(30)
@@ -154,8 +160,15 @@ export const create = async (
       });
     }
 
-    const data = createSchema.parse(req.body);
+    const parsed = createSchema.parse(req.body);
     const files = (req.files as Express.Multer.File[]) || [];
+
+    // Un client ne fixe ni la catégorie, ni la priorité, ni l'urgence de son
+    // ticket (sinon tout le monde se déclarerait « critique ») : c'est l'agent IA
+    // qui tranche. Le personnel peut toujours les imposer depuis le dashboard.
+    const data = isStaff(req)
+      ? parsed
+      : { ...parsed, categoryId: undefined, priorityId: undefined, urgencyLevel: undefined };
 
     const ticket = await ticketService.createTicket(
       data,

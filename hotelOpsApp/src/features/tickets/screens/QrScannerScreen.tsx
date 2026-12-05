@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   },
 
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     paddingHorizontal: 24,
     paddingTop: 70,
     paddingBottom: 36,

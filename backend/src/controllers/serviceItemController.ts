@@ -18,6 +18,7 @@ import { parseBody, parseId, parseQuery } from '../utils/validate';
 import { isStaffView } from '../utils/requestUser';
 import { success } from '../utils/response';
 import { unprocessable } from '../utils/appError';
+import fs from 'fs';
 import { uploadDir } from '../config/env';
 import z from 'zod';
 
@@ -125,13 +126,18 @@ export async function removeSlot(req: AuthRequest, res: Response): Promise<void>
 
 export async function addPhoto(req: AuthRequest, res: Response): Promise<void> {
   if (!req.file) throw unprocessable('Aucun fichier reçu');
+  // Photo de prestation : images uniquement (pas de PDF ni de vidéo).
+  if (!req.file.mimetype.startsWith('image/')) {
+    await fs.promises.unlink(req.file.path).catch(() => undefined);
+    throw unprocessable('Seules les images (JPEG, PNG, WebP, HEIC) sont acceptées');
+  }
   const url = `/${uploadDir}/${req.file.filename}`;
   const item = await serviceItemService.addPhoto(parseId(req.params.id), url);
   success(res, item, 'Photo ajoutée', 201);
 }
 
 export async function removePhoto(req: AuthRequest, res: Response): Promise<void> {
-  const data = parseBody(z.object({ url: z.string() }), req.body);
+  const data = parseBody(z.object({ url: z.string().trim().min(1).max(500) }), req.body);
   const item = await serviceItemService.removePhoto(parseId(req.params.id), data.url);
   success(res, item, 'Photo supprimée');
 }

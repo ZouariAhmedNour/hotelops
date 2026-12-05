@@ -36,8 +36,6 @@ type RawPublicQrInfo = Omit<PublicQrInfo, "location"> & {
 export type CreatePublicTicketPayload = {
   token: string;
   description: string;
-  categoryId: number;
-  priorityId: number;
 
   reporterType: "CLIENT" | "STAFF" | "VISITOR" | "OTHER" | "ANONYMOUS";
 
@@ -122,8 +120,6 @@ export const publicQrService = {
 
     formData.append("token", payload.token);
     formData.append("description", payload.description);
-    formData.append("categoryId", String(payload.categoryId));
-    formData.append("priorityId", String(payload.priorityId));
     formData.append("reporterType", payload.reporterType);
 
     if (payload.fullName?.trim()) {

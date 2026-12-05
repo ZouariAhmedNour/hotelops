@@ -1,0 +1,187 @@
+# Vérifications automatiques — lancées sur chaque Pull Request et chaque push sur main.
+# Une PR ne doit être mergée que si tous les jobs sont verts.
+#
+#  backend   : types, schéma Prisma, tests unitaires, migrations sur une vraie
+#              base PostgreSQL vide, cohérence schéma ↔ migrations, démarrage
+#              du serveur et suite d'attaque de sécurité.
+#  frontend  : lint, types, build de production.
+#  mobile    : types de l'app Expo.
+#  sécurité  : dépendances vulnérables (npm audit) et secrets commités (gitleaks).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (API + base de données)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hotelops
+          POSTGRES_PASSWORD: hotelops
+          POSTGRES_DB: hotelops_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hotelops"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://hotelops:hotelops@localhost:5432/hotelops_ci?schema=public
+      SHADOW_DATABASE_URL: postgresql://hotelops:hotelops@localhost:5432/hotelops_shadow?schema=public
+      JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      NODE_ENV: test
+      AI_ENABLED: "false"            # pas d'appel à Groq en CI : on teste le repli par règles
+      RATE_LIMIT_PER_MIN: "1000000"  # la suite d'attaque envoie des milliers de requêtes
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Valider le schéma Prisma
+        run: npx prisma validate
+
+      - name: Générer le client Prisma
+        run: npx prisma generate
+
+      - name: Vérifier les types TypeScript
+        run: npm run typecheck
+
+      - name: Tests unitaires (triage IA, classement des agents)
+        run: npm run test:unit
+
+      - name: Appliquer toutes les migrations sur une base vide
+        run: npx prisma migrate deploy
+
+      - name: Vérifier que les migrations correspondent au schéma
+        # Échoue si un modèle a été modifié sans créer la migration correspondante
+        # (ou l'inverse) : la base de prod ne serait pas celle que le code attend.
+        run: |
+          PGPASSWORD=hotelops psql -h localhost -U hotelops -d hotelops_ci -c "CREATE DATABASE hotelops_shadow;"
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema \
+            --shadow-database-url "$SHADOW_DATABASE_URL" \
+            --exit-code \
+            && echo "Schéma et migrations synchronisés ✔"
+
+      - name: Compiler (build de production)
+        run: npm run build
+
+      - name: Démarrer l'API
+        run: |
+          nohup node dist/server.js > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000/health && exit 0
+            sleep 1
+          done
+          echo "L'API n'a pas démarré :"; cat api.log; exit 1
+
+      - name: Suite d'attaque de sécurité
+        run: npm run test:security
+
+      - name: Journal de l'API (en cas d'échec)
+        if: failure()
+        run: tail -n 200 api.log || true
+
+      - name: Rapport de sécurité
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-securite
+          path: backend/tests/security/last-report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Dashboard (lint + types + build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint (ESLint)
+        run: npm run lint
+      - name: Types TypeScript
+        run: npm run typecheck
+      - name: Build de production
+        run: npm run build
+
+  mobile:
+    name: App mobile (types)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hotelOpsApp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hotelOpsApp/package-lock.json
+      - run: npm ci
+      - name: Types TypeScript
+        run: npm run typecheck
+
+  security:
+    name: Sécurité (dépendances + secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dépendances vulnérables (niveau critique)
+        run: |
+          status=0
+          for dir in backend frontend hotelOpsApp; do
+            echo "::group::npm audit — $dir"
+            (cd "$dir" && npm audit --omit=dev --audit-level=critical) || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Secrets commités par erreur (clés API, mots de passe…)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

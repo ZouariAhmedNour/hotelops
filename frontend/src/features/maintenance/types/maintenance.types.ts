@@ -233,11 +233,12 @@ export interface TicketFilters {
 }
 
 export interface CreateTicketPayload {
-  title: string;
   description: string;
   locationId: number;
-  categoryId: number;
-  priorityId: number;
+  /** Facultatifs : absents, l'agent IA du serveur les détermine. */
+  title?: string;
+  categoryId?: number;
+  priorityId?: number;
 
   reportedFrom?: "web" | "mobile" | "reception" | "agent_follow_up";
 

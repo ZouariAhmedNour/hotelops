@@ -54,6 +54,23 @@ const AppRouter = () => {
 
             <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
 
+            {/* Liste et création : rôles autorisés par le backend (requireManager).
+                Avant, un agent voyait le menu mais recevait une erreur 403. */}
+            <Route
+              element={
+                <RoleGuard
+                  allowedRoles={[ROLES.ADMIN, ROLES.RECEPTION, ROLES.CHEF_MAINT]}
+                />
+              }
+            >
+              <Route path={ROUTES.TICKETS} element={<TicketListPage />} />
+              <Route
+                path={ROUTES.TICKET_CREATE}
+                element={<TicketCreatePage />}
+              />
+            </Route>
+
+            {/* Fiche d'un ticket : aussi accessible à l'agent (depuis son tableau de bord). */}
             <Route
               element={
                 <RoleGuard
@@ -66,11 +83,6 @@ const AppRouter = () => {
                 />
               }
             >
-              <Route path={ROUTES.TICKETS} element={<TicketListPage />} />
-              <Route
-                path={ROUTES.TICKET_CREATE}
-                element={<TicketCreatePage />}
-              />
               <Route
                 path={ROUTES.TICKET_DETAIL}
                 element={<TicketDetailPage />}

@@ -23,6 +23,9 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/webp": ".webp",
   "application/pdf": ".pdf",
   "video/mp4": ".mp4",
+  // Photos iPhone (l'app mobile les envoie telles quelles)
+  "image/heic": ".heic",
+  "image/heif": ".heif",
 };
 
 // 🔹 Storage configuration
@@ -76,6 +79,12 @@ function matchesSignature(mimetype: string, head: Buffer): boolean {
       return head.toString("ascii", 0, 5) === "%PDF-";
     case "video/mp4":
       return head.toString("ascii", 4, 8) === "ftyp";
+    case "image/heic":
+    case "image/heif":
+      return (
+        head.toString("ascii", 4, 8) === "ftyp" &&
+        ["heic", "heix", "hevc", "mif1", "msf1", "heif"].includes(head.toString("ascii", 8, 12))
+      );
     default:
       return false;
   }

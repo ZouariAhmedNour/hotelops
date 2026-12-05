@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import Button from "../../../shared/components/ui/Button";
 import LoadingState from "../../../shared/components/feedback/LoadingState";
@@ -11,13 +11,34 @@ import { useTickets } from "../hooks/useTickets";
 import type { TicketFilters as TicketFiltersType } from "../types/maintenance.types";
 import TicketFilters from "../components/TicketFilters";
 
-const TicketListPage = () => {
-  const [filters, setFilters] = useState<TicketFiltersType>({
-    page: 1,
-    limit: 20,
-  });
+/** Filtres initiaux lus dans l'URL (liens « Tout voir » des tableaux de bord). */
+const filtersFromUrl = (params: URLSearchParams): TicketFiltersType => ({
+  page: 1,
+  limit: 20,
+  ...(params.get("priorityCode") ? { priorityCode: params.get("priorityCode") as string } : {}),
+  ...(params.get("statusCode") ? { statusCode: params.get("statusCode") as string } : {}),
+  ...(params.get("unassignedOnly") === "true" ? { unassignedOnly: true } : {}),
+  ...(params.get("overdueOnly") === "true" ? { overdueOnly: true } : {}),
+});
 
-  const { data, loading, error } = useTickets(filters);
+const TicketListPage = () => {
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState<TicketFiltersType>(() => filtersFromUrl(searchParams));
+
+  // La recherche texte n'est envoyée qu'après 350 ms sans frappe
+  // (avant : une requête par lettre, et le champ perdait le focus).
+  const [debouncedFilters, setDebouncedFilters] = useState(filters);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedFilters(filters), 350);
+    return () => window.clearTimeout(timer);
+  }, [filters]);
+
+  const { data, loading, error } = useTickets(debouncedFilters);
+
+  // Tout changement de filtre (hors pagination) revient à la page 1.
+  const handleFiltersChange = (next: TicketFiltersType) => {
+    setFilters(next);
+  };
 
   const handlePageChange = (page: number) => {
     setFilters((previous) => ({
@@ -26,11 +47,9 @@ const TicketListPage = () => {
     }));
   };
 
-  if (loading) return <LoadingState label="Chargement des tickets..." />;
-
-  if (error) {
-    return <ErrorState message={error} />;
-  }
+  // Chargement plein écran uniquement au premier affichage : ensuite les
+  // filtres restent à l'écran (sinon le champ de recherche était démonté).
+  if (loading && !data && !error) return <LoadingState label="Chargement des tickets..." />;
 
   return (
     <div className="space-y-6">
@@ -50,9 +69,13 @@ const TicketListPage = () => {
         </Link>
       </div>
 
-      <TicketFilters filters={filters} onChange={setFilters} />
+      <TicketFilters filters={filters} onChange={handleFiltersChange} />
 
-      {!data || data.data.length === 0 ? (
+      {loading && <p className="text-sm text-slate-400">Mise à jour…</p>}
+
+      {error ? (
+        <ErrorState message={error} />
+      ) : !data || data.data.length === 0 ? (
         <EmptyState
           title="Aucun ticket trouvé"
           message="Aucun ticket ne correspond aux critères actuels."

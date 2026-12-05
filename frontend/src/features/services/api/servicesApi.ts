@@ -129,6 +129,30 @@ export const servicesApi = {
   deactivateItem: async (id: number): Promise<void> => {
     await apiClient.delete(`${BASE}/items/${id}`);
   },
+
+  /** Ajoute une photo (JPEG, PNG, WebP, HEIC ; 10 Mo max ; 10 photos max). */
+  uploadItemPhoto: async (id: number, file: File): Promise<string[]> => {
+    const form = new FormData();
+    form.append("photo", file);
+    const res = await apiClient.post<ApiResponse<{ photos: string[] }>>(`${BASE}/items/${id}/photos`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data.data.photos;
+  },
+
+  removeItemPhoto: async (id: number, url: string): Promise<string[]> => {
+    const res = await apiClient.delete<ApiResponse<{ photos: string[] }>>(`${BASE}/items/${id}/photos`, {
+      data: { url },
+    });
+    return res.data.data.photos;
+  },
+};
+
+/** URL affichable d'une photo stockée par le serveur (« /uploads/… »). */
+export const resolvePhotoUrl = (path: string): string => {
+  if (/^https?:\/\//i.test(path)) return path;
+  const origin = (apiClient.defaults.baseURL ?? "").replace(/\/api\/?$/, "");
+  return `${origin}${path.startsWith("/") ? "" : "/"}${path}`;
 };
 
 type ApiError = { response?: { data?: { message?: string; errors?: { field?: string; message?: string }[] } } };

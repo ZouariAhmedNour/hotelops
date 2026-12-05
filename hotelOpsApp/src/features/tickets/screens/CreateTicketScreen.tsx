@@ -11,34 +11,24 @@ import {
 import AppButton from "../../../components/ui/AppButton";
 
 import AssetSelector from "../components/AssetSelector";
-import CategorySelector from "../components/CategorySelector";
 import LocationSelector from "../components/LocationSelector";
 import PhotoUploader from "../components/PhotoUploader";
-import PrioritySelector from "../components/PrioritySelector";
 
 import { useCreateTicket } from "../hooks/useCreateTicket";
 import { useTicketFormData } from "../hooks/useTicketFromData";
 import { styles } from "../styles/createTicket.styles";
 
+/**
+ * Signalement simplifié : l'utilisateur indique OÙ (lieu), QUOI (équipement)
+ * et décrit le problème. Catégorie (plomberie, électricité…), priorité et
+ * urgence sont déterminées par l'agent IA du serveur.
+ */
 export default function CreateTicketScreen({ navigation }: any) {
   const {
     locations,
-    priorities,
-    categories,
-
     locationId,
-    categoryId,
-    priorityId,
-    urgencyLevel,
-
-    selectedLocation,
-    selectedCategory,
     selectedLocationAssets,
-
     setLocationId,
-    setCategoryId,
-    selectPriority,
-
     loadingData,
   } = useTicketFormData();
 
@@ -72,25 +62,33 @@ export default function CreateTicketScreen({ navigation }: any) {
   };
 
   const handleSubmit = async () => {
-    if (!locationId || !categoryId || !priorityId) {
-      Alert.alert("Erreur", "Les données ne sont pas encore chargées.");
+    if (!locationId) {
+      Alert.alert("Erreur", "Choisis le lieu concerné.");
       return;
     }
 
-    const created = await submitTicket({
-      title: `${selectedCategory?.name || "Incident"} - ${
-        selectedLocation?.name || "Localisation"
-      }`,
+    const ticket = await submitTicket({
       locationId,
-      categoryId,
-      priorityId,
       reportedFrom: "mobile",
-      urgencyLevel,
       assetIds: selectedAssetIds,
     });
 
-    if (created) {
-      navigation.goBack();
+    if (ticket) {
+      const priority = ticket.priority?.name;
+      const category = ticket.category?.name;
+
+      Alert.alert(
+        "Signalement envoyé",
+        [
+          `Ticket ${ticket.ticketNumber ?? ""} créé.`,
+          category ? `Service concerné : ${category}` : null,
+          priority ? `Priorité : ${priority}` : null,
+          "L’équipe maintenance a été prévenue.",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        [{ text: "OK", onPress: () => navigation.goBack() }]
+      );
     }
   };
 
@@ -109,12 +107,21 @@ export default function CreateTicketScreen({ navigation }: any) {
       style={styles.screen}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.kicker}>SERVICE MAINTENANCE</Text>
 
       <Text style={styles.title}>Signaler un incident</Text>
 
-      <Text style={styles.sectionLabel}>LOCALISATION</Text>
+      <View style={styles.aiInfo}>
+        <Text style={styles.aiInfoTitle}>Classement automatique</Text>
+        <Text style={styles.aiInfoText}>
+          Indiquez le lieu, l’équipement et décrivez le problème : notre
+          assistant détermine le service concerné et le degré d’urgence.
+        </Text>
+      </View>
+
+      <Text style={styles.sectionLabel}>1. LOCALISATION</Text>
 
       <LocationSelector
         locations={locations}
@@ -122,7 +129,7 @@ export default function CreateTicketScreen({ navigation }: any) {
         onSelect={setLocationId}
       />
 
-      <Text style={styles.sectionLabel}>ÉQUIPEMENT(S) CONCERNÉ(S)</Text>
+      <Text style={styles.sectionLabel}>2. ÉQUIPEMENT CONCERNÉ</Text>
 
       <AssetSelector
         assets={selectedLocationAssets}
@@ -130,34 +137,24 @@ export default function CreateTicketScreen({ navigation }: any) {
         onToggle={toggleAsset}
       />
 
-      <Text style={styles.sectionLabel}>TYPE D'INCIDENT</Text>
-
-      <CategorySelector
-        categories={categories}
-        selectedId={categoryId}
-        onSelect={setCategoryId}
-      />
-
-      <Text style={styles.sectionLabel}>DEGRÉ D'URGENCE</Text>
-
-      <PrioritySelector
-        priorities={priorities}
-        selectedId={priorityId}
-        onSelect={selectPriority}
-      />
-
-      <Text style={styles.sectionLabel}>DÉTAILS DE L'INCIDENT</Text>
+      <Text style={styles.sectionLabel}>3. DESCRIPTION DU PROBLÈME</Text>
 
       <TextInput
         value={details}
         onChangeText={setDetails}
-        placeholder="Décrivez précisément le problème..."
+        placeholder="Ex. : la douche fuit depuis ce matin, l’eau coule sous la porte de la salle de bain."
         placeholderTextColor="#A9B1C7"
         multiline
+        maxLength={3000}
         style={styles.textArea}
       />
 
-      <Text style={styles.sectionLabel}>PREUVE VISUELLE</Text>
+      <Text style={styles.hint}>
+        Précisez s’il y a un danger (fumée, odeur de gaz, fuite importante,
+        personne bloquée) : le ticket sera traité en priorité.
+      </Text>
+
+      <Text style={styles.sectionLabel}>4. PHOTO (FACULTATIF)</Text>
 
       <PhotoUploader
         photos={photos}
@@ -168,7 +165,7 @@ export default function CreateTicketScreen({ navigation }: any) {
 
       <View style={styles.buttonWrapper}>
         <AppButton
-          title={loading ? "Envoi..." : "Envoyer le signalement"}
+          title={loading ? "Analyse et envoi..." : "Envoyer le signalement"}
           onPress={handleSubmit}
           loading={loading}
         />

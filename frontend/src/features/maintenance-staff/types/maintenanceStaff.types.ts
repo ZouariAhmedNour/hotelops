@@ -361,6 +361,10 @@ export interface AgentRecommendationsResponse {
 
   eligibleAgents: AgentRecommendation[];
   blockedAgents: AgentRecommendation[];
+
+  /** "AI" : classement par l'agent IA (Groq) ; "RULES" : repli sur le score par règles. */
+  scoringMethod?: "AI" | "RULES";
+  aiSummary?: string | null;
 }
 
 export interface AgentRecommendationParams {

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "../config/prisma";
 import { validateAssetsForLocation } from "./assetService";
+import { triageTicket } from "./ai/ticketTriageService";
 import {
   assessTicketSafety,
   persistTicketRiskAssessment,
@@ -10,8 +11,6 @@ import {
 type CreatePublicTicketInput = {
   token: string;
   description: string;
-  categoryId: number;
-  priorityId: number;
   assetIds?: number[];
 
   reporterType: string;
@@ -176,7 +175,7 @@ export const publicTicketService = {
   ) {
     const qrCode = await getActiveQrCode(data.token);
 
-    const [status, category, priority, ticketNumber] = await Promise.all([
+    const [status, ticketNumber] = await Promise.all([
       prisma.maintenanceStatus.findFirst({
         where: {
           code: {
@@ -185,18 +184,6 @@ export const publicTicketService = {
         },
         orderBy: {
           id: "asc",
-        },
-      }),
-
-      prisma.maintenanceCategory.findUnique({
-        where: {
-          id: data.categoryId,
-        },
-      }),
-
-      prisma.maintenancePriority.findUnique({
-        where: {
-          id: data.priorityId,
         },
       }),
 
@@ -212,27 +199,38 @@ export const publicTicketService = {
       );
     }
 
-    if (!category) {
-      throw Object.assign(new Error("Catégorie introuvable"), {
-        statusCode: 404,
-      });
-    }
-
-    if (!priority) {
-      throw Object.assign(new Error("Priorité introuvable"), {
-        statusCode: 404,
-      });
-    }
-
     const selectedAssetIds = await validateAssetsForLocation(
       qrCode.locationId,
       data.assetIds ?? []
     );
 
-    const safetyAssessment = await assessTicketSafety({
-      title: `${category.name} - ${qrCode.location.name}`,
+    // Classement par l'agent IA (repli : référentiel d'équipements).
+    const triage = await triageTicket({
       description: data.description,
-      urgencyLevel: priority.sortOrder,
+      location: qrCode.location,
+      assets: await prisma.maintenanceAsset.findMany({
+        where: { id: { in: selectedAssetIds } },
+        select: { id: true, name: true, code: true, category: true, icon: true },
+      }),
+    });
+
+    const [category, priority] = await Promise.all([
+      prisma.maintenanceCategory.findUnique({ where: { id: triage.categoryId } }),
+      prisma.maintenancePriority.findUnique({ where: { id: triage.priorityId } }),
+    ]);
+
+    if (!category || !priority) {
+      throw Object.assign(new Error("Classement du ticket impossible"), {
+        statusCode: 500,
+      });
+    }
+
+    const title = triage.title;
+
+    const safetyAssessment = await assessTicketSafety({
+      title,
+      description: data.description,
+      urgencyLevel: triage.urgencyLevel,
       category,
       priority,
       location: qrCode.location,
@@ -264,19 +262,19 @@ export const publicTicketService = {
       const ticket = await tx.maintenanceTicket.create({
         data: {
           ticketNumber,
-          title: `${category.name} - ${qrCode.location.name}`,
+          title,
           description: data.description.trim(),
 
           locationId: qrCode.locationId,
-          categoryId: data.categoryId,
-          priorityId: data.priorityId,
+          categoryId: category.id,
+          priorityId: priority.id,
           statusId: status.id,
 
           publicReporterId: reporter.id,
           qrCodeId: qrCode.id,
 
           reportedFrom: "qr_public",
-          urgencyLevel: priority.sortOrder,
+          urgencyLevel: triage.urgencyLevel,
           dueAt,
         },
       });
@@ -321,6 +319,19 @@ export const publicTicketService = {
             riskLevel: safetyAssessment.riskLevel,
             riskScore: safetyAssessment.riskScore,
           },
+        },
+      });
+
+      await tx.maintenanceTicketEvent.create({
+        data: {
+          ticketId: ticket.id,
+          userId: null,
+          type: "AI_TRIAGE",
+          message:
+            triage.source === "AI"
+              ? `Classé par l'agent IA : ${triage.reasoning}`
+              : triage.reasoning,
+          metadata: { ...triage },
         },
       });
 

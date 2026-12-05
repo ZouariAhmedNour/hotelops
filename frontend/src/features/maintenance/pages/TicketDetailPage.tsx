@@ -13,6 +13,9 @@ import TicketRelationsCard from "../components/TicketRelationsCard";
 import TicketStatusBadge from "../components/TicketStatusBadge";
 
 import { ticketService } from "../api/ticket.service";
+import { useAuth } from "../../auth/contexts/useAuth";
+import { ROLES } from "../../../shared/config/roles";
+import { hasRole } from "../../../shared/utils/permissions";
 import { useTicket } from "../hooks/useTicket";
 import {
   isFinalTicketStatus,
@@ -25,6 +28,9 @@ const TicketDetailPage = () => {
   const ticketId = id ? Number(id) : undefined;
 
   const { ticket, loading, error, refetch } = useTicket(ticketId);
+  const { user } = useAuth();
+  // Mêmes rôles que l'API d'assignation / de recommandation.
+  const canManageAssignment = hasRole(user?.role?.code, [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.RECEPTION]);
 
   const [assignMessage, setAssignMessage] = useState("");
   const [assignError, setAssignError] = useState("");
@@ -44,7 +50,12 @@ const TicketDetailPage = () => {
     } catch (err) {
       console.error(err);
 
-      setAssignError("Impossible d’assigner ce ticket à cet agent.");
+      const apiMessage = (err as { response?: { data?: { message?: string } } })
+        .response?.data?.message;
+      setAssignError(apiMessage || "Impossible d’assigner ce ticket à cet agent.");
+
+      // Le ticket a peut-être été assigné entre-temps : on recharge l'état réel.
+      await refetch();
     }
   };
 
@@ -69,9 +80,15 @@ const TicketDetailPage = () => {
 
   const isFinal = isFinalTicketStatus(ticket.status);
 
-  const canAssignThisTicket = !isPartiallyResolved && !isFinal;
+  const canAssignThisTicket = canManageAssignment && !isPartiallyResolved && !isFinal;
 
   const followUpTickets = ticket.followUpTickets ?? [];
+
+  // Dernière analyse de l'agent IA (événement AI_TRIAGE créé à l'ouverture du ticket).
+  const triageEvent = [...(ticket.events ?? [])].reverse().find((event) => event.type === "AI_TRIAGE");
+  const triage = triageEvent?.metadata as
+    | { source?: "AI" | "RULES"; summary?: string; reasoning?: string; dangerDetected?: boolean }
+    | undefined;
 
   return (
     <div className="space-y-6">
@@ -128,6 +145,23 @@ const TicketDetailPage = () => {
               {ticket.description}
             </p>
           </Card>
+
+          {triage && (
+            <Card className="border border-violet-100 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold text-[#13234b]">
+                  {triage.source === "AI" ? "✦ Analyse de l’agent IA" : "Classement automatique"}
+                </h2>
+                {triage.dangerDetected && (
+                  <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                    Danger détecté
+                  </span>
+                )}
+              </div>
+              {triage.summary && <p className="mt-3 leading-7 text-slate-700">{triage.summary}</p>}
+              {triage.reasoning && <p className="mt-2 text-sm text-slate-500">{triage.reasoning}</p>}
+            </Card>
+          )}
 
           <TicketRelationsCard ticket={ticket} />
 
@@ -191,6 +225,7 @@ const TicketDetailPage = () => {
             <AgentRecommendations
               ticketId={ticket.id}
               onAssign={handleAssignAgent}
+              assignedUserId={ticket.assignedTo?.id ?? null}
             />
           ) : isPartiallyResolved ? (
             <Card className="p-6">

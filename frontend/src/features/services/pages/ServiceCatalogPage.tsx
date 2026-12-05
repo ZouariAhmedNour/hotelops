@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Pencil, Plus, Power, RotateCcw, Search } from "lucide-react";
+import { ArrowLeft, ImageOff, Pencil, Plus, Power, RotateCcw, Search } from "lucide-react";
 
 import Button from "../../../shared/components/ui/Button";
 import Card from "../../../shared/components/ui/Card";
@@ -9,7 +9,7 @@ import EmptyState from "../../../shared/components/feedback/EmptyState";
 import ErrorState from "../../../shared/components/feedback/ErrorState";
 import { ROUTES } from "../../../shared/config/routes";
 
-import { getApiErrorMessage, servicesApi } from "../api/servicesApi";
+import { getApiErrorMessage, resolvePhotoUrl, servicesApi } from "../api/servicesApi";
 import { useServiceStream } from "../hooks/useServiceStream";
 import CategoryFormModal from "../components/CategoryFormModal";
 import ItemFormModal from "../components/ItemFormModal";
@@ -114,12 +114,17 @@ const ServiceCatalogPage = () => {
     if (ok) setCategoryModal({ open: false, category: null });
   };
 
-  const submitItem = async (payload: ItemPayload) => {
+  const submitItem = async (payload: ItemPayload, pendingFiles: File[]) => {
     const current = itemModal.item;
-    const ok = await act(
-      () => (current ? servicesApi.updateItem(current.id, payload) : servicesApi.createItem(payload)),
-      current ? "Prestation mise à jour" : "Prestation créée",
-    );
+    const ok = await act(async () => {
+      if (current) return servicesApi.updateItem(current.id, payload);
+      const created = await servicesApi.createItem(payload);
+      // Photos choisies avant la création : envoyées une fois la prestation enregistrée.
+      for (const file of pendingFiles) {
+        await servicesApi.uploadItemPhoto(created.id, file);
+      }
+      return created;
+    }, current ? "Prestation mise à jour" : pendingFiles.length ? "Prestation créée avec ses photos" : "Prestation créée");
     if (ok) setItemModal({ open: false, item: null });
   };
 
@@ -248,8 +253,19 @@ const ServiceCatalogPage = () => {
                   {items.map((item) => (
                     <tr key={item.id} className={item.isActive ? "" : "opacity-50"}>
                       <td className="py-3 pr-3">
-                        <p className="font-medium text-[#13234b]">{item.name}</p>
-                        {item.description && <p className="line-clamp-1 text-xs text-slate-400">{item.description}</p>}
+                        <div className="flex items-center gap-3">
+                          {item.photos[0] ? (
+                            <img src={resolvePhotoUrl(item.photos[0])} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+                          ) : (
+                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-300">
+                              <ImageOff size={16} />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#13234b]">{item.name}</p>
+                            {item.description && <p className="line-clamp-1 text-xs text-slate-400">{item.description}</p>}
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3 pr-3 text-slate-500">{item.category?.name ?? "—"}</td>
                       <td className="py-3 pr-3 text-slate-700">
@@ -315,6 +331,7 @@ const ServiceCatalogPage = () => {
           defaultCategoryId={selectedCategoryId}
           onClose={() => setItemModal({ open: false, item: null })}
           onSubmit={submitItem}
+          onPhotosChanged={() => void reload()}
         />
       )}
     </div>

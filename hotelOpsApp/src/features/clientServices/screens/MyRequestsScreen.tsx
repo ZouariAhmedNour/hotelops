@@ -98,14 +98,16 @@ export default function MyRequestsScreen() {
           ListFooterComponent={
             orders.loadingMore ? (
               <ActivityIndicator style={styles.loader} color={colors.primary} />
-            ) : null
+            ) : undefined
           }
           onEndReachedThreshold={0.4}
           onEndReached={orders.loadMore}
           refreshControl={
             <RefreshControl
               refreshing={orders.refreshing}
-              onRefresh={orders.refresh}
+              onRefresh={() => {
+              void orders.refresh();
+            }}
             />
           }
           showsVerticalScrollIndicator={false}
@@ -146,7 +148,9 @@ export default function MyRequestsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={bookings.refreshing}
-            onRefresh={bookings.refresh}
+            onRefresh={() => {
+              void bookings.refresh();
+            }}
           />
         }
         showsVerticalScrollIndicator={false}

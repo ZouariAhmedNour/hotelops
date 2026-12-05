@@ -5,3 +5,5 @@ uploads/
 /generated/prisma
 backup.dump
 dist
+
+Claude outputs/

@@ -61,12 +61,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     path: ROUTES.TICKETS,
     icon: Wrench,
     section: "operations",
-    allowedRoles: [
-      ROLES.ADMIN,
-      ROLES.RECEPTION,
-      ROLES.CHEF_MAINT,
-      ROLES.MAINTENANCE_AGENT,
-    ],
+    // L'agent suit ses tickets depuis son tableau de bord (la liste complète lui est interdite par l'API).
+    allowedRoles: [ROLES.ADMIN, ROLES.RECEPTION, ROLES.CHEF_MAINT],
   },
   {
     label: "Services clients",

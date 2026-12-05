@@ -43,8 +43,10 @@ const parseAssetIds = (value: unknown) => {
 const createPublicTicketSchema = z.object({
   token: z.string().trim().min(10).max(128).regex(/^[A-Za-z0-9_-]+$/),
   description: safeText(5, 3000),
-  categoryId: z.coerce.number().int().positive(),
-  priorityId: z.coerce.number().int().positive(),
+  // Ignorés : sur le formulaire public (QR), c'est l'agent IA qui classe le ticket.
+  // Toujours acceptés pour ne pas casser une ancienne version de l'app.
+  categoryId: z.coerce.number().int().positive().optional(),
+  priorityId: z.coerce.number().int().positive().optional(),
 
   assetIds: z.preprocess(
     parseAssetIds,

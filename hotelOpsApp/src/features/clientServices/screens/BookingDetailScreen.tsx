@@ -42,7 +42,7 @@ export default function BookingDetailScreen() {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+              <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />
             }
           >
             <AppCard style={styles.card}>
