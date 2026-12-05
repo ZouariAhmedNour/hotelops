@@ -20,6 +20,7 @@ import {
   GLOBAL_HIGH_KEYWORDS,
   PRIORITY_RANK,
   findReference,
+  matchesKeyword,
   normalize,
   type EquipmentReference,
   type PriorityCode,
@@ -78,7 +79,7 @@ const maxPriority = (a: PriorityCode, b: PriorityCode): PriorityCode =>
   PRIORITY_RANK[a] >= PRIORITY_RANK[b] ? a : b;
 
 const containsAny = (text: string, keywords: string[]) =>
-  keywords.some((keyword) => text.includes(normalize(keyword)));
+  keywords.some((keyword) => matchesKeyword(text, keyword));
 
 /* ------------------------------------------------------------------ *
  *  Règles (base de connaissance + repli)
@@ -92,7 +93,7 @@ function detectReferences(input: TriageInput): EquipmentReference[] {
   // Aucun équipement reconnu : on cherche dans la description du client.
   const text = normalize(input.description);
   const fromText = EQUIPMENT_REFERENCE.filter((ref) =>
-    ref.keywords.some((keyword) => text.includes(normalize(keyword))),
+    ref.keywords.some((keyword) => matchesKeyword(text, keyword)),
   );
   return fromText.length > 0 ? fromText.slice(0, 2) : [DEFAULT_REFERENCE];
 }
@@ -150,12 +151,12 @@ function matchCategory(
 ): number {
   for (const ref of refs) {
     for (const hint of ref.categoryHints) {
-      const found = categories.find((category) => normalize(category.name).includes(normalize(hint)));
+      const found = categories.find((category) => matchesKeyword(normalize(category.name), hint));
       if (found) return found.id;
     }
   }
   const generic = categories.find((category) =>
-    DEFAULT_REFERENCE.categoryHints.some((hint) => normalize(category.name).includes(hint)),
+    DEFAULT_REFERENCE.categoryHints.some((hint) => matchesKeyword(normalize(category.name), hint)),
   );
   return (generic ?? categories[0]).id;
 }
@@ -167,7 +168,7 @@ function matchPriority(
   const byCode = priorities.find((priority) => priority.code.toUpperCase() === code);
   if (byCode) return { id: byCode.id, code };
   const byName = priorities.find((priority) =>
-    PRIORITY_NAME_HINTS[code].some((hint) => normalize(priority.name).includes(hint)),
+    PRIORITY_NAME_HINTS[code].some((hint) => matchesKeyword(normalize(priority.name), hint)),
   );
   return { id: (byName ?? priorities[0]).id, code };
 }

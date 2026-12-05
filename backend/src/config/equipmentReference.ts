@@ -270,6 +270,23 @@ export const normalize = (value?: string | null): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Le mot-clé doit COMMENCER un mot du texte : « eau » trouve « eau » ou « eaux »,
+ * mais plus « tableau », « bureau » ou « rideau » (bug corrigé : un tableau
+ * décoratif était classé en plomberie). Les préfixes volontaires comme
+ * « electri » ou « clim » continuent de fonctionner.
+ */
+export function matchesKeyword(normalizedText: string, keyword: string): boolean {
+  const needle = normalize(keyword);
+  if (!needle) return false;
+  // Mots très courts (« feu », « eau », « tv », « it ») : mot entier exigé
+  // (pluriel s/x toléré), sinon « feu » trouverait « feuille ».
+  const end = needle.length <= 3 ? '[sx]?(?![a-z0-9])' : '';
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(needle)}${end}`).test(normalizedText);
+}
+
 /** Retrouve la fiche de référence d'un équipement (icône d'abord, puis mots-clés). */
 export function findReference(asset: {
   name?: string | null;
@@ -283,7 +300,7 @@ export function findReference(asset: {
   }
   const haystack = normalize(`${asset.name ?? ''} ${asset.code ?? ''} ${asset.category ?? ''}`);
   const byKeyword = EQUIPMENT_REFERENCE.find((ref) =>
-    ref.keywords.some((keyword) => haystack.includes(normalize(keyword))),
+    ref.keywords.some((keyword) => matchesKeyword(haystack, keyword)),
   );
   return byKeyword ?? DEFAULT_REFERENCE;
 }

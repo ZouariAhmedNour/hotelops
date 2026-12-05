@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // IA coupée : on vérifie le comportement de repli, déterministe.
 process.env.AI_ENABLED = 'false';
 
-import { findReference, normalize } from '../../src/config/equipmentReference';
+import { findReference, matchesKeyword, normalize } from '../../src/config/equipmentReference';
 import { ruleBasedTriage, type TriageInput } from '../../src/services/ai/ticketTriageService';
 import { rankAgents, type RankingCandidate } from '../../src/services/ai/agentRankingService';
 import { asUntrustedData, chatJson, AiUnavailableError } from '../../src/services/ai/groqClient';
@@ -75,6 +75,28 @@ test('équipement inconnu → catégorie générale, priorité moyenne', () => {
   const result = ruleBasedTriage(input('Le tableau décoratif est de travers'), catalog);
   assert.equal(result.categoryId, 4);
   assert.equal(result.priorityCode, 'MEDIUM');
+});
+
+test('mots-clés : mots entiers, pas des morceaux de mots (régression CI)', () => {
+  assert.equal(matchesKeyword('le tableau est de travers', 'eau'), false);
+  assert.equal(matchesKeyword('il y a de l eau partout', 'eau'), true);
+  assert.equal(matchesKeyword('une feuille est tombee', 'feu'), false);
+  assert.equal(matchesKeyword('il y a le feu', 'feu'), true);
+  assert.equal(matchesKeyword('probleme electrique', 'electri'), true); // préfixe volontaire
+  assert.equal(matchesKeyword('la douche fuite', 'fuit'), true);
+  assert.equal(matchesKeyword('electricite', 'it'), false);
+});
+
+test('« bureau », « rideau » ne déclenchent pas la plomberie', () => {
+  for (const text of ['Le bureau est rayé', 'Le rideau est déchiré']) {
+    assert.equal(ruleBasedTriage(input(text), catalog).categoryId, 4, text);
+  }
+});
+
+test('une catégorie « Informatique » n’est pas confondue avec « Électricité » (indice « it »)', () => {
+  const withIt = { ...catalog, categories: [...catalog.categories, { id: 5, name: 'Informatique' }] };
+  const result = ruleBasedTriage(input('Le wifi ne marche plus', { icon: 'Wifi', name: 'Routeur' }), withIt);
+  assert.equal(result.categoryId, 5);
 });
 
 test('le titre ne reprend pas la description (pas de données personnelles)', () => {
