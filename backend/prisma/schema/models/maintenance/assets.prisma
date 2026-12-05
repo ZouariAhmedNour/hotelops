@@ -14,6 +14,7 @@ model MaintenanceAsset {
 
   locationAssets LocationAsset[]
   ticketAssets   MaintenanceTicketAsset[]
+  stockItems     StockItemAsset[]
 
   @@index([isActive])
   @@index([category])

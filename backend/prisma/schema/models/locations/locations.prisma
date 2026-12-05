@@ -22,6 +22,7 @@ model Location {
   tickets        MaintenanceTicket[]
   qrCodes        LocationQrCode[]
   locationAssets LocationAsset[]
+  warehouses     Warehouse[]
 
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([type, isActive])

@@ -29,6 +29,7 @@ import safetyRuleRoutes from './routes/safetyRuleRoutes';
 import certificationRoutes from './routes/certificationRoutes';
 import assetRoutes from './routes/assetRoutes';
 import serviceRoutes from './routes/serviceRoutes';
+import stockRoutes from './routes/stockRoutes';
 
 const app = express();
 
@@ -113,6 +114,7 @@ app.use('/api/certifications', certificationRoutes);
 app.use('/api/safety-rules', safetyRuleRoutes);
 
 app.use('/api/services', serviceRoutes);
+app.use('/api/stock', stockRoutes);
 
 // Swagger : desactive en production (SWAGGER_ENABLED=true pour le forcer).
 if (swaggerEnabled) {

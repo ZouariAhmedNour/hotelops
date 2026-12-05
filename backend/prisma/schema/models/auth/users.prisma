@@ -43,6 +43,13 @@ model User {
   serviceBookings      ServiceBooking[]      @relation("ServiceBookingUser")
   serviceBookingEvents ServiceBookingEvent[] @relation("ServiceBookingEventUser")
 
+  // Magasin de maintenance (traçabilité des auteurs)
+  stockItemsCreated       StockItem[]         @relation("StockItemCreatedBy")
+  stockItemsUpdated       StockItem[]         @relation("StockItemUpdatedBy")
+  stockItemAssetsVerified StockItemAsset[]    @relation("StockItemAssetVerifiedBy")
+  stockDocumentsUploaded  StockItemDocument[] @relation("StockItemDocumentUploadedBy")
+  stockAuditEvents        StockAuditEvent[]   @relation("StockAuditEventUser")
+
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([roleId])
 }
