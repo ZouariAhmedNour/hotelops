@@ -88,7 +88,29 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     path: ROUTES.STOCKS,
     icon: Boxes,
     section: "operations",
-    allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+    allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+    children: [
+      {
+        label: "Catalogue",
+        path: ROUTES.STOCKS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
+        label: "Magasins & emplacements",
+        path: ROUTES.STOCK_WAREHOUSES,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
+        label: "Catégories",
+        path: ROUTES.STOCK_CATEGORIES,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
+      {
+        label: "Fournisseurs",
+        path: ROUTES.STOCK_SUPPLIERS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
+    ],
   },
   {
     label: "Finance",
