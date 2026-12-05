@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import Button from "../../../shared/components/ui/Button";
 import Input from "../../../shared/components/ui/Input";
 import Modal from "./Modal";
+import ItemPhotosField from "./ItemPhotosField";
 import type { ItemPayload, ServiceCategory, ServiceItem } from "../types/services.types";
 import { DOMAIN_LABELS } from "../utils/labels";
 
@@ -10,7 +11,10 @@ interface Props {
   categories: ServiceCategory[];
   defaultCategoryId?: number;
   onClose: () => void;
-  onSubmit: (payload: ItemPayload) => Promise<void>;
+  /** pendingFiles : photos choisies pour une NOUVELLE prestation, à envoyer après sa création. */
+  onSubmit: (payload: ItemPayload, pendingFiles: File[]) => Promise<void>;
+  /** Appelé quand les photos d'une prestation existante changent (pour rafraîchir la liste). */
+  onPhotosChanged?: () => void;
 }
 
 interface FormState {
@@ -38,7 +42,9 @@ const optionalNumber = (value: string): number | undefined =>
 const selectClass =
   "h-[52px] w-full rounded-2xl border border-slate-200 bg-white px-4 text-[15px] outline-none focus:border-[#13234b]";
 
-const ItemFormModal = ({ item, categories, defaultCategoryId, onClose, onSubmit }: Props) => {
+const ItemFormModal = ({ item, categories, defaultCategoryId, onClose, onSubmit, onPhotosChanged }: Props) => {
+  const [photos, setPhotos] = useState<string[]>(item?.photos ?? []);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const activeCategories = categories.filter((category) => category.isActive || category.id === item?.categoryId);
   const [form, setForm] = useState<FormState>(() => ({
     categoryId: item?.categoryId ?? defaultCategoryId ?? activeCategories[0]?.id ?? 0,
@@ -98,7 +104,7 @@ const ItemFormModal = ({ item, categories, defaultCategoryId, onClose, onSubmit 
         sortOrder: Number(form.sortOrder) || 0,
         isAvailable: form.isAvailable,
         ...(item ? { isActive: form.isActive } : {}),
-      });
+      }, pendingFiles);
     } finally {
       setSaving(false);
     }
@@ -134,6 +140,16 @@ const ItemFormModal = ({ item, categories, defaultCategoryId, onClose, onSubmit 
           <Input label="Préparation (min)" inputMode="numeric" value={form.prepTimeMinutes} onChange={(e) => update("prepTimeMinutes", e.target.value)} />
           <Input label="Ordre" inputMode="numeric" value={form.sortOrder} onChange={(e) => update("sortOrder", e.target.value)} />
         </div>
+        <ItemPhotosField
+          itemId={item?.id}
+          photos={photos}
+          onPhotosChange={(next) => {
+            setPhotos(next);
+            onPhotosChanged?.();
+          }}
+          pendingFiles={pendingFiles}
+          onPendingChange={setPendingFiles}
+        />
         <Input label="Allergènes" value={form.allergens} onChange={(e) => update("allergens", e.target.value)} helperText="Séparés par des virgules (gluten, lait…)" />
         <div className="flex flex-wrap gap-6 text-sm text-slate-700">
           <label className="flex items-center gap-2">

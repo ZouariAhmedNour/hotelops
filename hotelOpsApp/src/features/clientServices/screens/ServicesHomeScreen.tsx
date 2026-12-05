@@ -72,7 +72,7 @@ export default function ServicesHomeScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />
           }
         >
           <View style={styles.hero}>

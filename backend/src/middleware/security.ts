@@ -141,6 +141,13 @@ export const sanitizeInput: RequestHandler = (req, res, next) => {
   const cleanQuery: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(query)) {
     if (FORBIDDEN_KEYS.has(key)) continue;
+    // Injection d'opérateurs (?search[$ne]=x, ?id[$gt]=0) : aucun paramètre de
+    // l'API ne contient [ ] ou $. On refuse explicitement plutôt que d'ignorer.
+    // « ids[] » (tableau envoyé par axios) reste autorisé.
+    if (/\$|\[[^\]]+\]/.test(key)) {
+      error(res, 'Paramètre de requête invalide', 400, [{ field: `query.${key.slice(0, 50)}`, message: 'Opérateur interdit dans le nom du paramètre' }]);
+      return;
+    }
     if (Array.isArray(value) && !MULTI_VALUE_QUERY_KEYS.has(key)) {
       cleanQuery[key] = value[value.length - 1];
     } else {

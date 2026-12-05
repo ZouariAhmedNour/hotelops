@@ -178,12 +178,14 @@ export default function ServiceCatalogScreen() {
         ListFooterComponent={
           list.loadingMore ? (
             <ActivityIndicator style={styles.footerLoader} color={colors.primary} />
-          ) : null
+          ) : undefined
         }
         onEndReachedThreshold={0.4}
         onEndReached={list.loadMore}
         refreshControl={
-          <RefreshControl refreshing={list.refreshing} onRefresh={list.refresh} />
+          <RefreshControl refreshing={list.refreshing} onRefresh={() => {
+              void list.refresh();
+            }} />
         }
         showsVerticalScrollIndicator={false}
       />

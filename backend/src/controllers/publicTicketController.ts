@@ -43,8 +43,6 @@ export const publicTicketController = {
         {
           token: String(req.body.token),
           description: String(req.body.description),
-          categoryId: Number(req.body.categoryId),
-          priorityId: Number(req.body.priorityId),
           assetIds: req.body.assetIds ?? [],
 
           reporterType: String(req.body.reporterType),

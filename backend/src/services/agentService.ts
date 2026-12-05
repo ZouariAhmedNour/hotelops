@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import { rankAgents, type RankingCandidate } from "./ai/agentRankingService";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import {
@@ -864,6 +865,7 @@ export const agentService = {
       eligibleAgents.push({
         agent: safeAgent,
         score: Math.max(0, score),
+        ruleScore: Math.max(0, score),
         reasons: [...reasons, ...safety.safetyReasons],
         safetyEligible: true,
         missingSkills: [],
@@ -878,8 +880,62 @@ export const agentService = {
 
     eligibleAgents.sort((a, b) => b.score - a.score);
 
+    // ---------------------------------------------------------------
+    // Classement final par l'agent IA (Groq). La sécurité a déjà été
+    // tranchée ci-dessus par le code : l'IA ne voit que les agents
+    // éligibles et ne peut que les ordonner / noter.
+    // ---------------------------------------------------------------
+    const candidates: RankingCandidate[] = eligibleAgents.map((item) => ({
+      agentProfileId: item.agent.id,
+      level: item.agent.level,
+      shift: item.agent.shift,
+      isCurrentShift: item.agent.shift === currentShift || item.agent.shift === "DAY",
+      mainSpecialty: item.agent.mainSpecialty ?? null,
+      team: item.agent.team?.name ?? null,
+      skills: item.agent.skills.map((entry: { skill: { name: string }; level: number }) => ({
+        name: entry.skill.name,
+        level: entry.level,
+      })),
+      availabilityStatus: item.agent.availabilityStatus,
+      activeTickets: item.activeTicketsCount,
+      maxActiveTickets: item.agent.maxActiveTickets,
+      loadPct: Math.round(item.loadPct),
+      canHandleCritical: item.agent.canHandleCritical,
+      isOnCall: item.agent.isOnCall,
+      ruleScore: item.ruleScore,
+    }));
+
+    const ranking = await rankAgents(
+      {
+        title: ticket?.title ?? "",
+        description: ticket?.description ?? "",
+        category: category?.name ?? null,
+        priority: priority?.code ?? null,
+        location: ticket?.location?.name ?? null,
+        riskLevel: safetyAssessment.riskLevel,
+        requiresCertifiedAgent: safetyAssessment.requiresCertifiedAgent,
+        requiredSkills: safetyAssessment.requiredSkillCodes ?? [],
+      },
+      candidates
+    );
+
+    const rankById = new Map(ranking.ranking.map((item, index) => [item.agentProfileId, { ...item, index }]));
+    for (const item of eligibleAgents) {
+      const ranked = rankById.get(item.agent.id);
+      if (!ranked) continue;
+      item.score = ranked.score;
+      item.rank = ranked.index + 1;
+      // Raisons de l'IA si disponibles, sinon les raisons des règles.
+      if (ranking.method === "AI" && ranked.reasons.length > 0) {
+        item.reasons = [...ranked.reasons, ...item.safetyReasons];
+      }
+    }
+    eligibleAgents.sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+
     return {
       safetyAssessment,
+      scoringMethod: ranking.method,
+      aiSummary: ranking.summary,
 
       // Compatibilité avec les anciennes intégrations possibles
       recommendations: eligibleAgents,

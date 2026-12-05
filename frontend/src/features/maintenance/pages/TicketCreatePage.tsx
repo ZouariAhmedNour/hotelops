@@ -17,12 +17,14 @@ const TicketCreatePage = () => {
       setLoading(true);
       setError("");
 
-      await ticketService.create(values);
+      const created = await ticketService.create(values);
 
-      navigate(ROUTES.TICKETS);
+      // Ouvre directement la fiche : on y voit le classement et les agents recommandés.
+      navigate(created?.id ? `/tickets/${created.id}` : ROUTES.TICKETS);
     } catch (err) {
       console.error(err);
-      setError("Impossible de créer le ticket");
+      const apiMessage = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+      setError(apiMessage || "Impossible de créer le ticket");
     } finally {
       setLoading(false);
     }

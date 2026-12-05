@@ -75,11 +75,15 @@ export type CategoryItem = {
 };
 
 export type CreateTicketPayload = {
-  title: string;
   description: string;
   locationId: number;
-  categoryId: number;
-  priorityId: number;
+
+  // Facultatifs : sans eux, l'agent IA du serveur détermine le titre,
+  // la catégorie, la priorité et l'urgence à partir de la description
+  // et de l'équipement choisi.
+  title?: string;
+  categoryId?: number;
+  priorityId?: number;
 
   reportedFrom?: string;
   urgencyLevel?: number;

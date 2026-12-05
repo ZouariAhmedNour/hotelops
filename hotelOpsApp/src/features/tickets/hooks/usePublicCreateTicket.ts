@@ -70,7 +70,10 @@ export function usePublicCreateTicket() {
         error?.response?.data || error.message
       );
 
-      Alert.alert("Erreur", "Impossible de créer le ticket.");
+      Alert.alert(
+        "Erreur",
+        error?.response?.data?.message || "Impossible de créer le ticket."
+      );
 
       return null;
     } finally {

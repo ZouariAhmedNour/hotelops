@@ -14,6 +14,8 @@ import type {
 interface AgentRecommendationsProps {
   ticketId: number;
   onAssign: (agentUserId: number) => Promise<void> | void;
+  /** Agent déjà assigné : tous les boutons « Assigner » sont alors grisés. */
+  assignedUserId?: number | null;
 }
 
 const riskStyles: Record<TicketRiskLevel, string> = {
@@ -34,7 +36,9 @@ const formatDate = (value?: string | null) => {
 const AgentRecommendations = ({
   ticketId,
   onAssign,
+  assignedUserId = null,
 }: AgentRecommendationsProps) => {
+  const isLocked = assignedUserId !== null;
   const [data, setData] = useState<AgentRecommendationsResponse | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -92,7 +96,8 @@ const AgentRecommendations = ({
   }, [data]);
 
   const handleAssign = async (item: AgentRecommendation) => {
-    if (!item.safetyEligible) {
+    // Garde-fou : ticket déjà assigné ou une assignation déjà en cours.
+    if (!item.safetyEligible || isLocked || assigningUserId !== null) {
       return;
     }
 
@@ -126,6 +131,23 @@ const AgentRecommendations = ({
             Les agents sont filtrés selon leurs compétences, certifications,
             disponibilité, charge et shift.
           </p>
+
+          {data?.scoringMethod && (
+            <span
+              className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                data.scoringMethod === "AI" ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600"
+              }`}
+              title={
+                data.scoringMethod === "AI"
+                  ? "Classement et scores proposés par l’agent IA, après filtrage sécurité"
+                  : "IA indisponible : score calculé par les règles"
+              }
+            >
+              {data.scoringMethod === "AI" ? "✦ Classement par l’agent IA" : "Classement par règles"}
+            </span>
+          )}
+
+          {data?.aiSummary && <p className="mt-2 text-sm italic text-slate-600">{data.aiSummary}</p>}
         </div>
 
         {assessment && (
@@ -204,6 +226,13 @@ const AgentRecommendations = ({
         </div>
       )}
 
+      {isLocked && (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+          Ce ticket est déjà assigné : les recommandations restent consultables,
+          mais l’assignation est verrouillée.
+        </div>
+      )}
+
       {!loading && !error && eligibleAgents.length === 0 && (
         <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
           Aucun agent éligible pour cette intervention. Consultez les agents
@@ -226,7 +255,7 @@ const AgentRecommendations = ({
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-emerald-700">
-                      #{index + 1} • Score {item.score} • Éligible sécurité
+                      #{index + 1} • Score {item.score}/100 • Éligible sécurité
                     </p>
 
                     <h3 className="mt-1 text-lg font-semibold text-slate-900">
@@ -241,13 +270,18 @@ const AgentRecommendations = ({
 
                   <Button
                     type="button"
-                    disabled={assigningUserId === item.agent.userId}
+                    disabled={isLocked || assigningUserId !== null}
                     onClick={() => handleAssign(item)}
-                    className="rounded-full px-5 py-2"
+                    className="rounded-full px-5 py-2 disabled:bg-slate-300 disabled:text-slate-600"
+                    title={isLocked ? "Ce ticket est déjà assigné" : undefined}
                   >
-                    {assigningUserId === item.agent.userId
-                      ? "Assignation..."
-                      : "Assigner"}
+                    {assignedUserId === item.agent.userId
+                      ? "Assigné ✓"
+                      : isLocked
+                        ? "Déjà assigné"
+                        : assigningUserId === item.agent.userId
+                          ? "Assignation..."
+                          : "Assigner"}
                   </Button>
                 </div>
 

@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   ScrollView,
   Text,
@@ -12,19 +11,17 @@ import { Feather } from "@expo/vector-icons";
 import AppButton from "../../../components/ui/AppButton";
 
 import AssetSelector from "../components/AssetSelector";
-import CategorySelector from "../components/CategorySelector";
 import PhotoUploader from "../components/PhotoUploader";
-import PrioritySelector from "../components/PrioritySelector";
 
 import { colors } from "../../../theme/colors";
 import {
-  publicQrService,
   type CreatePublicTicketPayload,
   type PublicQrInfo,
 } from "../api/publicQrService";
 import { usePublicCreateTicket } from "../hooks/usePublicCreateTicket";
 import { styles } from "../styles/publicCreateTicket.styles";
-import type { CategoryItem, PriorityItem } from "../types";
+
+const MIN_DESCRIPTION_LENGTH = 10;
 
 type ReporterType = CreatePublicTicketPayload["reporterType"];
 
@@ -55,14 +52,7 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
     qrInfo: PublicQrInfo;
   };
 
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [priorities, setPriorities] = useState<PriorityItem[]>([]);
-
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [priorityId, setPriorityId] = useState<number | null>(null);
-
   const [selectedAssetIds, setSelectedAssetIds] = useState<number[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
 
   const {
     photos,
@@ -89,53 +79,6 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
     );
   }, [qrInfo.location.assets]);
 
-  useEffect(() => {
-    void loadFormData();
-  }, []);
-
-  const loadFormData = async () => {
-    try {
-      setLoadingData(true);
-
-      const [categoriesData, prioritiesData] = await Promise.all([
-        publicQrService.getCategories(),
-        publicQrService.getPriorities(),
-      ]);
-
-      const activeCategories = categoriesData.filter(
-        (item) => item.isActive !== false
-      );
-
-      setCategories(activeCategories);
-      setPriorities(prioritiesData);
-
-      if (activeCategories.length > 0) {
-        setCategoryId(activeCategories[0].id);
-      }
-
-      if (prioritiesData.length > 0) {
-        const defaultPriority =
-          prioritiesData.find(
-            (item) => String(item.code).toUpperCase() === "MEDIUM"
-          ) || prioritiesData[0];
-
-        setPriorityId(defaultPriority.id);
-      }
-    } catch (error: any) {
-      console.log(
-        "PUBLIC FORM DATA ERROR =",
-        error?.response?.data || error?.message || error
-      );
-
-      Alert.alert(
-        "Erreur",
-        "Impossible de charger les catégories et les priorités."
-      );
-    } finally {
-      setLoadingData(false);
-    }
-  };
-
   const updateForm = <K extends keyof PublicForm>(
     key: K,
     value: PublicForm[K]
@@ -144,10 +87,6 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
       ...currentForm,
       [key]: value,
     }));
-  };
-
-  const selectPriority = (priority: PriorityItem) => {
-    setPriorityId(priority.id);
   };
 
   const toggleAsset = (assetId: number) => {
@@ -161,13 +100,13 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
   };
 
   const handleSubmit = async () => {
-    if (!categoryId || !priorityId) {
-      Alert.alert("Erreur", "Choisis une catégorie et une priorité.");
-      return;
-    }
-
-    if (!form.description.trim()) {
-      Alert.alert("Erreur", "Ajoute une description.");
+    // Catégorie et priorité sont déterminées par l'agent IA du serveur :
+    // la description doit donc être suffisamment précise.
+    if (form.description.trim().length < MIN_DESCRIPTION_LENGTH) {
+      Alert.alert(
+        "Description trop courte",
+        "Décrivez le problème en quelques mots : ce qui ne marche pas, depuis quand, s’il y a un danger."
+      );
       return;
     }
 
@@ -179,8 +118,6 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
       email: form.email || undefined,
       roomNumber: form.roomNumber || undefined,
       reservationCode: form.reservationCode || undefined,
-      categoryId,
-      priorityId,
       description: form.description.trim(),
       assetIds: selectedAssetIds,
     });
@@ -191,7 +128,14 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
 
     Alert.alert(
       "Succès",
-      `Ticket créé avec succès.\nRéférence : ${ticket.ticketNumber}`,
+      [
+        `Référence : ${ticket.ticketNumber}`,
+        ticket.category?.name ? `Service concerné : ${ticket.category.name}` : null,
+        ticket.priority?.name ? `Priorité : ${ticket.priority.name}` : null,
+        "L’équipe maintenance a été prévenue.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
       [
         {
           text: "OK",
@@ -200,16 +144,6 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
       ]
     );
   };
-
-  if (loadingData) {
-    return (
-      <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-
-        <Text style={styles.loadingText}>Chargement du formulaire...</Text>
-      </View>
-    );
-  }
 
   return (
     <ScrollView
@@ -325,32 +259,25 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
         onToggle={toggleAsset}
       />
 
-      <Text style={styles.sectionLabel}>TYPE D'INCIDENT</Text>
-
-      <CategorySelector
-        categories={categories}
-        selectedId={categoryId}
-        onSelect={setCategoryId}
-      />
-
-      <Text style={styles.sectionLabel}>DEGRÉ D'URGENCE</Text>
-
-      <PrioritySelector
-        priorities={priorities}
-        selectedId={priorityId}
-        onSelect={selectPriority}
-      />
-
-      <Text style={styles.sectionLabel}>DÉTAILS DE L'INCIDENT</Text>
+      <Text style={styles.sectionLabel}>DESCRIPTION DU PROBLÈME</Text>
 
       <TextInput
         value={form.description}
         onChangeText={(value) => updateForm("description", value)}
-        placeholder="Décrivez précisément le problème..."
+        placeholder="Ex. : la climatisation ne refroidit plus et fait un bruit fort."
         placeholderTextColor="#A9B1C7"
         multiline
+        maxLength={3000}
         style={styles.textArea}
       />
+
+      <View style={styles.noteBox}>
+        <Text style={styles.noteText}>
+          Pas besoin de choisir le type d’incident ni l’urgence : notre
+          assistant les détermine à partir de votre description et de
+          l’équipement. Signalez tout danger (fumée, gaz, fuite importante).
+        </Text>
+      </View>
 
       <Text style={styles.sectionLabel}>PREUVE VISUELLE</Text>
 
@@ -370,7 +297,7 @@ export default function PublicCreateTicketScreen({ route, navigation }: any) {
 
       <View style={styles.buttonWrapper}>
         <AppButton
-          title={submitting ? "Envoi..." : "Envoyer le signalement"}
+          title={submitting ? "Analyse et envoi..." : "Envoyer le signalement"}
           onPress={handleSubmit}
           loading={submitting}
         />

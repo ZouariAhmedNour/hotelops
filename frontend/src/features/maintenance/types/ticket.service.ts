@@ -33,11 +33,11 @@ export const ticketService = {
   create: async (data: CreateTicketPayload): Promise<MaintenanceTicket> => {
   const formData = new FormData();
 
-  formData.append("title", data.title);
   formData.append("description", data.description);
   formData.append("locationId", String(data.locationId));
-  formData.append("categoryId", String(data.categoryId));
-  formData.append("priorityId", String(data.priorityId));
+  if (data.title) formData.append("title", data.title);
+  if (data.categoryId) formData.append("categoryId", String(data.categoryId));
+  if (data.priorityId) formData.append("priorityId", String(data.priorityId));
 
   if (data.reportedFrom) {
     formData.append("reportedFrom", data.reportedFrom);

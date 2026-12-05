@@ -377,9 +377,14 @@ export async function removeSlot(id: number) {
   return prisma.serviceSlot.delete({ where: { id } });
 }
 
+const MAX_ITEM_PHOTOS = 10;
+
 export async function addPhoto(id: number, url: string) {
-  const item = await prisma.serviceItem.findUnique({ where: { id }, select: { id: true } });
+  const item = await prisma.serviceItem.findUnique({ where: { id }, select: { id: true, photos: true } });
   if (!item) throw notFound('Article introuvable');
+  if (item.photos.length >= MAX_ITEM_PHOTOS) {
+    throw unprocessable(`${MAX_ITEM_PHOTOS} photos maximum par prestation`);
+  }
 
   return prisma.serviceItem.update({
     where: { id },

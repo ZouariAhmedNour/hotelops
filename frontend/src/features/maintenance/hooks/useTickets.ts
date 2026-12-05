@@ -49,9 +49,11 @@ export const useTickets = (filters: TicketFilters) => {
         console.error(err);
 
         if (!ignore) {
+          const apiMessage = (err as { response?: { data?: { message?: string } } })
+            .response?.data?.message;
           setState({
             data: null,
-            error: "Impossible de charger les tickets",
+            error: apiMessage || "Impossible de charger les tickets",
             requestKey,
           });
         }

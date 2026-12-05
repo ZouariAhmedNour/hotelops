@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { triageTicket } from "./ai/ticketTriageService";
 
 import { prisma } from "../config/prisma";
 import {
@@ -9,11 +10,13 @@ import {
 import { validateAssetsForLocation } from "./assetService";
 
 export type CreateTicketInput = {
-  title: string;
+  /** Facultatif : sans titre, l'agent IA en propose un. */
+  title?: string;
   description: string;
   locationId: number;
-  categoryId: number;
-  priorityId: number;
+  /** Facultatifs : sans catégorie / priorité, l'agent IA les détermine. */
+  categoryId?: number;
+  priorityId?: number;
   reportedFrom?: string;
   urgencyLevel?: number;
   assetIds?: number[];
@@ -285,22 +288,10 @@ export const createTicket = async (
 ) => {
   const ticketNumber = await generateTicketNumber();
 
-  const [location, category, priority, user] = await Promise.all([
+  const [location, user] = await Promise.all([
     prisma.location.findUnique({
       where: {
         id: data.locationId,
-      },
-    }),
-
-    prisma.maintenanceCategory.findUnique({
-      where: {
-        id: data.categoryId,
-      },
-    }),
-
-    prisma.maintenancePriority.findUnique({
-      where: {
-        id: data.priorityId,
       },
     }),
 
@@ -317,6 +308,45 @@ export const createTicket = async (
     });
   }
 
+  if (!user) {
+    throw Object.assign(new Error("Utilisateur introuvable"), {
+      statusCode: 404,
+    });
+  }
+
+  const selectedAssetIds = await validateAssetsForLocation(
+    data.locationId,
+    data.assetIds ?? []
+  );
+
+  // -----------------------------------------------------------------
+  // Triage : catégorie / priorité / urgence / titre.
+  //  - fournis (formulaire du dashboard) : on les garde ;
+  //  - absents (app mobile) : l'agent IA les déduit de la description et
+  //    de l'équipement choisi, avec repli sur le référentiel d'équipements.
+  // -----------------------------------------------------------------
+  const triage =
+    data.categoryId && data.priorityId
+      ? null
+      : await triageTicket({
+          description: data.description,
+          location,
+          assets: await prisma.maintenanceAsset.findMany({
+            where: { id: { in: selectedAssetIds } },
+            select: { id: true, name: true, code: true, category: true, icon: true },
+          }),
+        });
+
+  const categoryId = data.categoryId ?? triage!.categoryId;
+  const priorityId = data.priorityId ?? triage!.priorityId;
+  const title = (data.title?.trim() || triage?.title || "Intervention").slice(0, 150);
+  const urgencyLevel = data.urgencyLevel ?? triage?.urgencyLevel;
+
+  const [category, priority] = await Promise.all([
+    prisma.maintenanceCategory.findUnique({ where: { id: categoryId } }),
+    prisma.maintenancePriority.findUnique({ where: { id: priorityId } }),
+  ]);
+
   if (!category) {
     throw Object.assign(new Error("Catégorie introuvable"), {
       statusCode: 404,
@@ -329,21 +359,10 @@ export const createTicket = async (
     });
   }
 
-  if (!user) {
-    throw Object.assign(new Error("Utilisateur introuvable"), {
-      statusCode: 404,
-    });
-  }
-
-  const selectedAssetIds = await validateAssetsForLocation(
-    data.locationId,
-    data.assetIds ?? []
-  );
-
   const safetyAssessment = await assessTicketSafety({
-    title: data.title,
+    title,
     description: data.description,
-    urgencyLevel: data.urgencyLevel,
+    urgencyLevel,
     category,
     priority,
     location,
@@ -370,17 +389,17 @@ export const createTicket = async (
     const ticket = await tx.maintenanceTicket.create({
       data: {
         ticketNumber,
-        title: data.title.trim(),
+        title,
         description: data.description.trim(),
 
         locationId: data.locationId,
-        categoryId: data.categoryId,
-        priorityId: data.priorityId,
+        categoryId,
+        priorityId,
         statusId: initialStatus.id,
 
         reportedByUserId: userId,
         reportedFrom: data.reportedFrom,
-        urgencyLevel: data.urgencyLevel,
+        urgencyLevel,
         dueAt,
       },
     });
@@ -428,6 +447,21 @@ export const createTicket = async (
         },
       },
     });
+
+    if (triage) {
+      await tx.maintenanceTicketEvent.create({
+        data: {
+          ticketId: ticket.id,
+          userId: null,
+          type: "AI_TRIAGE",
+          message:
+            triage.source === "AI"
+              ? `Classé par l'agent IA : ${triage.reasoning}`
+              : triage.reasoning,
+          metadata: { ...triage },
+        },
+      });
+    }
 
     const created = await tx.maintenanceTicket.findUnique({
       where: {
@@ -609,6 +643,20 @@ export const assignTicket = async (
     });
   }
 
+  // Un ticket deja assigne ne se reassigne pas d'un simple clic (bug signale :
+  // le bouton restait actif et ecrasait l'agent precedent).
+  if (ticket.assignedToUserId !== null) {
+    throw Object.assign(new Error("Ce ticket est déjà assigné à un agent."), {
+      statusCode: 409,
+    });
+  }
+
+  if (ticket.status.isFinal) {
+    throw Object.assign(new Error("Ce ticket est clôturé : il ne peut plus être assigné."), {
+      statusCode: 422,
+    });
+  }
+
   const assignedUser = await prisma.user.findUnique({
     where: {
       id: assignedToUserId,
@@ -741,6 +789,19 @@ export const assignTicket = async (
   }
 
   return prisma.$transaction(async (tx) => {
+    // Verrou optimiste : si deux personnes cliquent en meme temps, seule la
+    // premiere assignation passe (la mise a jour exige assignedToUserId = null).
+    const claimed = await tx.maintenanceTicket.updateMany({
+      where: { id: ticketId, assignedToUserId: null },
+      data: { assignedToUserId, statusId: assignedStatus.id },
+    });
+
+    if (claimed.count === 0) {
+      throw Object.assign(new Error("Ce ticket vient d'être assigné par quelqu'un d'autre."), {
+        statusCode: 409,
+      });
+    }
+
     await persistTicketRiskAssessment(tx, ticketId, safetyAssessment);
 
     await tx.maintenanceAssignment.updateMany({

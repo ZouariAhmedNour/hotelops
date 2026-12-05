@@ -6,6 +6,9 @@ import {
   ticketService,
   type CreateTicketPayload,
 } from "../api/ticketService";
+import type { MaintenanceTicket } from "../../../types/ticket";
+
+const MIN_DESCRIPTION_LENGTH = 10;
 
 export function useCreateTicket() {
   const [details, setDetails] = useState("");
@@ -64,16 +67,21 @@ export function useCreateTicket() {
 
   const submitTicket = async (
     payload: Omit<CreateTicketPayload, "description" | "files">
-  ) => {
-    if (!details.trim()) {
-      Alert.alert("Erreur", "Ajoute une description.");
-      return false;
+  ): Promise<MaintenanceTicket | null> => {
+    // L'agent IA classe le ticket à partir de la description : elle doit
+    // être assez précise (quoi, où, depuis quand).
+    if (details.trim().length < MIN_DESCRIPTION_LENGTH) {
+      Alert.alert(
+        "Description trop courte",
+        "Décris le problème en quelques mots : ce qui ne marche pas, depuis quand, s’il y a un danger (fumée, fuite…)."
+      );
+      return null;
     }
 
     try {
       setLoading(true);
 
-      await ticketService.createTicket({
+      const ticket = await ticketService.createTicket({
         ...payload,
         description: details.trim(),
         assetIds: [...new Set(payload.assetIds ?? [])],
@@ -83,9 +91,7 @@ export function useCreateTicket() {
       setDetails("");
       setPhotos([]);
 
-      Alert.alert("Succès", "Ticket créé avec succès.");
-
-      return true;
+      return ticket;
     } catch (error: any) {
       console.log(
         "CREATE TICKET ERROR =",
@@ -98,7 +104,7 @@ export function useCreateTicket() {
 
       Alert.alert("Erreur", backendMessage);
 
-      return false;
+      return null;
     } finally {
       setLoading(false);
     }

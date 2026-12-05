@@ -177,7 +177,8 @@ router.use(authenticate);
 
 router.get(
   "/recommendations",
-  authorize("ADMIN", "CHEF_MAINT"),
+  // RECEPTION incluse : elle peut assigner (POST /tickets/:id/assign), elle doit donc voir les recommandations.
+  authorize("ADMIN", "CHEF_MAINT", "RECEPTION"),
   agentController.recommendations
 );
 
