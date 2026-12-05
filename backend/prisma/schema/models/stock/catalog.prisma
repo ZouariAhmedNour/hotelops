@@ -1,0 +1,217 @@
+// Magasin de maintenance — catalogue et référentiels (PR 1)
+// (schéma multi-fichiers : generator + datasource dans prisma/schema/schema.prisma)
+//
+// Conventions :
+//  - les listes de valeurs (type, criticité, statut, unité…) sont des chaînes
+//    validées côté API (src/types/stock.types.ts) : on peut en ajouter sans migration ;
+//  - les quantités sont en Decimal(12,3) (litres, mètres, kg…), les montants en Decimal(12,2) ;
+//  - rien n'est supprimé physiquement : archivage / désactivation, l'historique reste intact.
+
+model Supplier {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String?  @unique
+  contactName String?
+  phone       String?
+  email       String?
+  address     String?
+  website     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items StockItemSupplier[]
+
+  @@index([isActive])
+  @@index([name])
+}
+
+model StockCategory {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String   @unique
+  parentId  Int?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   StockCategory?  @relation("StockCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children StockCategory[] @relation("StockCategoryTree")
+  items    StockItem[]
+
+  @@index([parentId])
+}
+
+/// Lieu de stockage : magasin principal, réserve d'étage, atelier, véhicule…
+model Warehouse {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  type        String   @default("MAIN")
+  /// Rattachement facultatif à un lieu existant de l'hôtel
+  locationId  Int?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  location Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  bins     StockBin[]
+
+  @@index([isActive])
+  @@index([locationId])
+}
+
+/// Emplacement précis dans un magasin : zone / rayonnage / étagère / bac.
+model StockBin {
+  id          Int      @id @default(autoincrement())
+  warehouseId Int
+  code        String
+  zone        String?
+  rack        String?
+  shelf       String?
+  bin         String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  warehouse       Warehouse   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  defaultForItems StockItem[] @relation("StockItemDefaultBin")
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId, isActive])
+}
+
+model StockItem {
+  id                Int       @id @default(autoincrement())
+  sku               String    @unique
+  name              String
+  description       String?
+  photos            String[]  @default([])
+  /// SPARE_PART | CONSUMABLE | CHEMICAL | TOOL | REUSABLE_EQUIPMENT | OTHER
+  type              String    @default("SPARE_PART")
+  categoryId        Int?
+  /// PIECE | BOX | LITER | METER | KILOGRAM | ROLL | KIT | PAIR | SET
+  unit              String    @default("PIECE")
+  brand             String?
+  manufacturer      String?
+  manufacturerRef   String?
+  barcode           String?   @unique
+  /// NORMAL | IMPORTANT | CRITICAL
+  criticality       String    @default("NORMAL")
+  criticalityReason String?
+  /// ACTIVE | INACTIVE | OBSOLETE | QUARANTINE | OUT_OF_SERVICE
+  status            String    @default("ACTIVE")
+  /// false = acheté à la demande (pas de stock permanent)
+  isStocked         Boolean   @default(true)
+  isLotTracked      Boolean   @default(false)
+  isSerialized      Boolean   @default(false)
+  minQty            Decimal?  @db.Decimal(12, 3)
+  maxQty            Decimal?  @db.Decimal(12, 3)
+  reorderPoint      Decimal?  @db.Decimal(12, 3)
+  safetyQty         Decimal?  @db.Decimal(12, 3)
+  leadTimeDays      Int?
+  defaultBinId      Int?
+  unitCost          Decimal?  @db.Decimal(12, 2)
+  currency          String    @default("TND")
+  notes             String?
+  archivedAt        DateTime?
+  createdById       Int?
+  updatedById       Int?
+  /// Verrou optimiste : incrémenté à chaque modification
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  category         StockCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  defaultBin       StockBin?           @relation("StockItemDefaultBin", fields: [defaultBinId], references: [id], onDelete: SetNull)
+  createdBy        User?               @relation("StockItemCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy        User?               @relation("StockItemUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  suppliers        StockItemSupplier[]
+  compatibleAssets StockItemAsset[]
+  documents        StockItemDocument[]
+
+  @@index([categoryId])
+  @@index([type, status])
+  @@index([status])
+  @@index([name])
+  @@index([defaultBinId])
+}
+
+/// Référence d'achat d'un article chez un fournisseur (un article peut en avoir plusieurs).
+model StockItemSupplier {
+  id              Int       @id @default(autoincrement())
+  itemId          Int
+  supplierId      Int
+  supplierRef     String?
+  price           Decimal?  @db.Decimal(12, 2)
+  currency        String    @default("TND")
+  minOrderQty     Decimal?  @db.Decimal(12, 3)
+  leadTimeDays    Int?
+  isPreferred     Boolean   @default(false)
+  lastPurchasedAt DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  item     StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  supplier Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@unique([itemId, supplierId])
+  @@index([supplierId])
+}
+
+/// Compatibilité vérifiée entre un article et un type/modèle d'équipement existant.
+model StockItemAsset {
+  id           Int      @id @default(autoincrement())
+  itemId       Int
+  assetId      Int
+  notes        String?
+  verifiedById Int?
+  createdAt    DateTime @default(now())
+
+  item       StockItem        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  asset      MaintenanceAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  verifiedBy User?            @relation("StockItemAssetVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@unique([itemId, assetId])
+  @@index([assetId])
+}
+
+/// Fiche technique, garantie, certificat, FDS/SDS…
+model StockItemDocument {
+  id           Int      @id @default(autoincrement())
+  itemId       Int
+  /// DATASHEET | WARRANTY | CERTIFICATE | SDS | PHOTO | OTHER
+  type         String   @default("OTHER")
+  fileName     String
+  filePath     String
+  mimeType     String
+  fileSize     Int
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+
+  item       StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  uploadedBy User?     @relation("StockItemDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([itemId])
+}
+
+/// Piste d'audit du module magasin (création, modification, archivage…).
+model StockAuditEvent {
+  id         Int      @id @default(autoincrement())
+  entityType String
+  entityId   Int
+  action     String
+  userId     Int?
+  changes    Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation("StockAuditEventUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

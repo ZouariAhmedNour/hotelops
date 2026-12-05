@@ -1,0 +1,213 @@
+// src/validators/stockValidators.ts
+import { z } from 'zod';
+import { safeText } from './common';
+import {
+  STOCK_CRITICALITIES,
+  STOCK_DOCUMENT_TYPES,
+  STOCK_ITEM_STATUSES,
+  STOCK_ITEM_TYPES,
+  STOCK_UNITS,
+  WAREHOUSE_TYPES,
+} from '../types/stock.types';
+
+/* ------------------------------ Briques ------------------------------ */
+
+const dbId = z.number().int().positive().max(2_147_483_647);
+const queryId = z.coerce.number().int().positive().max(2_147_483_647);
+const boolFlag = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+/** Code lisible (SKU, code magasin…) : lettres, chiffres, - _ . / */
+const code = (max = 40) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[A-Za-z0-9._/-]+$/, 'Lettres, chiffres et . _ - / uniquement')
+    .transform((value) => value.toUpperCase());
+
+const quantity = z.number().nonnegative().max(999_999_999);
+const money = z.number().nonnegative().max(9_999_999_999);
+const currency = z.string().trim().length(3).regex(/^[A-Za-z]{3}$/).transform((value) => value.toUpperCase());
+const optionalText = (max: number) => safeText(1, max).optional().nullable();
+const url = z.string().trim().max(300).regex(/^https?:\/\/[^\s"'<>]+$/i, 'URL http(s) attendue');
+const photoUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^(https?:\/\/|\/uploads\/)[^\s"'<>]+$/i, 'URL de photo invalide');
+
+export const paginationQuery = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+/* ----------------------------- Catégories ---------------------------- */
+
+export const createCategorySchema = z.object({
+  name: safeText(2, 80),
+  code: code(40),
+  parentId: dbId.optional().nullable(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+export const updateCategorySchema = createCategorySchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
+export type CreateStockCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateStockCategoryInput = z.infer<typeof updateCategorySchema>;
+
+/* ----------------------------- Fournisseurs -------------------------- */
+
+export const createSupplierSchema = z.object({
+  name: safeText(2, 120),
+  code: code(40).optional().nullable(),
+  contactName: optionalText(120),
+  phone: z.string().trim().regex(/^\+?[0-9 ().-]{6,25}$/, 'Téléphone invalide').optional().nullable(),
+  email: z.string().trim().toLowerCase().max(254).email().optional().nullable(),
+  address: optionalText(300),
+  website: url.optional().nullable(),
+  notes: optionalText(2000),
+});
+export const updateSupplierSchema = createSupplierSchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
+export const listSuppliersQuerySchema = z.object({
+  search: z.string().trim().min(1).max(80).optional(),
+  includeInactive: boolFlag.optional(),
+});
+export type CreateSupplierInput = z.infer<typeof createSupplierSchema>;
+export type UpdateSupplierInput = z.infer<typeof updateSupplierSchema>;
+
+/* ------------------------- Magasins / emplacements ------------------- */
+
+export const createWarehouseSchema = z.object({
+  name: safeText(2, 120),
+  code: code(30),
+  type: z.enum(WAREHOUSE_TYPES).optional(),
+  locationId: dbId.optional().nullable(),
+  description: optionalText(500),
+});
+export const updateWarehouseSchema = createWarehouseSchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() });
+export type CreateWarehouseInput = z.infer<typeof createWarehouseSchema>;
+export type UpdateWarehouseInput = z.infer<typeof updateWarehouseSchema>;
+
+const binPart = z.string().trim().min(1).max(20).regex(/^[A-Za-z0-9 ._-]+$/, 'Caractères non autorisés');
+export const createBinSchema = z.object({
+  code: code(40),
+  zone: binPart.optional().nullable(),
+  rack: binPart.optional().nullable(),
+  shelf: binPart.optional().nullable(),
+  bin: binPart.optional().nullable(),
+  description: optionalText(300),
+});
+export const updateBinSchema = createBinSchema.partial().extend({ isActive: z.boolean().optional() });
+export type CreateBinInput = z.infer<typeof createBinSchema>;
+export type UpdateBinInput = z.infer<typeof updateBinSchema>;
+
+/* ------------------------------ Articles ----------------------------- */
+
+const thresholdsAreConsistent = (data: {
+  minQty?: number | null;
+  maxQty?: number | null;
+  reorderPoint?: number | null;
+}) => {
+  const { minQty, maxQty, reorderPoint } = data;
+  if (minQty != null && maxQty != null && minQty > maxQty) return false;
+  if (reorderPoint != null && maxQty != null && reorderPoint > maxQty) return false;
+  return true;
+};
+const THRESHOLD_MESSAGE = 'Seuils incohérents : minimum ≤ seuil de réapprovisionnement ≤ maximum';
+
+const itemBase = z.object({
+  sku: code(40),
+  name: safeText(2, 150),
+  description: optionalText(3000),
+  photos: z.array(photoUrl).max(10).optional(),
+  type: z.enum(STOCK_ITEM_TYPES),
+  categoryId: dbId.optional().nullable(),
+  unit: z.enum(STOCK_UNITS),
+  brand: optionalText(80),
+  manufacturer: optionalText(120),
+  manufacturerRef: optionalText(80),
+  barcode: z.string().trim().min(3).max(64).regex(/^[A-Za-z0-9._/-]+$/).optional().nullable(),
+  criticality: z.enum(STOCK_CRITICALITIES).optional(),
+  criticalityReason: optionalText(500),
+  status: z.enum(STOCK_ITEM_STATUSES).optional(),
+  isStocked: z.boolean().optional(),
+  isLotTracked: z.boolean().optional(),
+  isSerialized: z.boolean().optional(),
+  minQty: quantity.optional().nullable(),
+  maxQty: quantity.optional().nullable(),
+  reorderPoint: quantity.optional().nullable(),
+  safetyQty: quantity.optional().nullable(),
+  leadTimeDays: z.number().int().min(0).max(365).optional().nullable(),
+  defaultBinId: dbId.optional().nullable(),
+  unitCost: money.optional().nullable(),
+  currency: currency.optional(),
+  notes: optionalText(3000),
+});
+
+export const createItemSchema = itemBase.refine(thresholdsAreConsistent, {
+  message: THRESHOLD_MESSAGE,
+  path: ['minQty'],
+});
+
+/** `version` : verrou optimiste, renvoyé tel que lu (évite d'écraser la modification d'un collègue). */
+export const updateItemSchema = itemBase
+  .partial()
+  .extend({ version: z.number().int().min(0) })
+  .refine(thresholdsAreConsistent, { message: THRESHOLD_MESSAGE, path: ['minQty'] });
+
+export const listItemsQuerySchema = paginationQuery.extend({
+  search: z.string().trim().min(1).max(80).optional(),
+  type: z.enum(STOCK_ITEM_TYPES).optional(),
+  categoryId: queryId.optional(),
+  status: z.enum(STOCK_ITEM_STATUSES).optional(),
+  criticality: z.enum(STOCK_CRITICALITIES).optional(),
+  warehouseId: queryId.optional(),
+  supplierId: queryId.optional(),
+  assetId: queryId.optional(),
+  includeArchived: boolFlag.optional(),
+  sortBy: z.enum(['name', 'sku', 'createdAt', 'updatedAt', 'criticality']).default('name'),
+  sortOrder: z.enum(['asc', 'desc']).default('asc'),
+});
+
+export type CreateItemInput = z.infer<typeof createItemSchema>;
+export type UpdateItemInput = z.infer<typeof updateItemSchema>;
+export type ListItemsQuery = z.infer<typeof listItemsQuerySchema>;
+
+/* ------------------- Références fournisseur d'un article ------------- */
+
+export const upsertItemSupplierSchema = z.object({
+  supplierId: dbId,
+  supplierRef: optionalText(80),
+  price: money.optional().nullable(),
+  currency: currency.optional(),
+  minOrderQty: quantity.optional().nullable(),
+  leadTimeDays: z.number().int().min(0).max(365).optional().nullable(),
+  isPreferred: z.boolean().optional(),
+  lastPurchasedAt: z.coerce.date().optional().nullable(),
+  notes: optionalText(1000),
+});
+export type UpsertItemSupplierInput = z.infer<typeof upsertItemSupplierSchema>;
+
+/* ------------------------- Compatibilité équipements ----------------- */
+
+export const addCompatibleAssetSchema = z.object({
+  assetId: dbId,
+  notes: optionalText(500),
+});
+export type AddCompatibleAssetInput = z.infer<typeof addCompatibleAssetSchema>;
+
+/* ------------------------------ Documents ---------------------------- */
+
+export const documentMetaSchema = z.object({
+  type: z.enum(STOCK_DOCUMENT_TYPES).default('OTHER'),
+});
+
+export const auditQuerySchema = paginationQuery.extend({
+  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY']).optional(),
+  entityId: queryId.optional(),
+});
