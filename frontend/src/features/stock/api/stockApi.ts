@@ -1,0 +1,141 @@
+import apiClient from "../../../shared/api/apiClient";
+import type { ApiResponse } from "../../../shared/types/api.types";
+import type {
+  AuditEvent,
+  ItemPayload,
+  Paginated,
+  StockCategory,
+  StockItemDetail,
+  StockItemSummary,
+  StockMeta,
+  Supplier,
+  Warehouse,
+} from "../types/stock.types";
+
+const BASE = "/stock";
+
+const data = <T>(promise: Promise<{ data: ApiResponse<T> }>) => promise.then((res) => res.data.data);
+
+export interface ItemFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  type?: string;
+  categoryId?: number;
+  status?: string;
+  criticality?: string;
+  warehouseId?: number;
+  supplierId?: number;
+  includeArchived?: boolean;
+  sortBy?: "name" | "sku" | "createdAt" | "updatedAt" | "criticality";
+  sortOrder?: "asc" | "desc";
+}
+
+/** Retire les valeurs vides : une chaîne vide ferait échouer la validation du serveur. */
+const clean = (params: object) =>
+  Object.fromEntries(
+    Object.entries(params)
+      .filter(([, value]) => value !== undefined && value !== null && value !== "")
+      .map(([key, value]) => [key, typeof value === "boolean" ? String(value) : value]),
+  );
+
+export const stockApi = {
+  meta: () => data<StockMeta>(apiClient.get(`${BASE}/meta`)),
+
+  /* Articles */
+  listItems: (filters: ItemFilters) =>
+    data<Paginated<StockItemSummary>>(apiClient.get(`${BASE}/items`, { params: clean(filters) })),
+  getItem: (id: number) => data<StockItemDetail>(apiClient.get(`${BASE}/items/${id}`)),
+  createItem: (payload: ItemPayload) => data<StockItemDetail>(apiClient.post(`${BASE}/items`, payload)),
+  updateItem: (id: number, payload: Partial<ItemPayload> & { version: number }) =>
+    data<StockItemDetail>(apiClient.put(`${BASE}/items/${id}`, payload)),
+  archiveItem: (id: number) => data<StockItemDetail>(apiClient.post(`${BASE}/items/${id}/archive`)),
+  restoreItem: (id: number) => data<StockItemDetail>(apiClient.post(`${BASE}/items/${id}/restore`)),
+
+  upsertItemSupplier: (
+    id: number,
+    payload: {
+      supplierId: number;
+      supplierRef?: string | null;
+      price?: number | null;
+      minOrderQty?: number | null;
+      leadTimeDays?: number | null;
+      isPreferred?: boolean;
+      notes?: string | null;
+    },
+  ) => data<StockItemDetail>(apiClient.put(`${BASE}/items/${id}/suppliers`, payload)),
+  removeItemSupplier: (id: number, supplierId: number) =>
+    data<StockItemDetail>(apiClient.delete(`${BASE}/items/${id}/suppliers/${supplierId}`)),
+
+  addCompatibleAsset: (id: number, assetId: number, notes?: string) =>
+    data<StockItemDetail>(apiClient.post(`${BASE}/items/${id}/assets`, { assetId, ...(notes ? { notes } : {}) })),
+  removeCompatibleAsset: (id: number, assetId: number) =>
+    data<StockItemDetail>(apiClient.delete(`${BASE}/items/${id}/assets/${assetId}`)),
+
+  addPhoto: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("photo", file);
+    return data<StockItemDetail>(
+      apiClient.post(`${BASE}/items/${id}/photos`, form, { headers: { "Content-Type": "multipart/form-data" } }),
+    );
+  },
+  removePhoto: (id: number, url: string) =>
+    data<StockItemDetail>(apiClient.delete(`${BASE}/items/${id}/photos`, { data: { url } })),
+
+  addDocument: (id: number, file: File, type: string) => {
+    const form = new FormData();
+    form.append("type", type);
+    form.append("file", file);
+    return data<StockItemDetail>(
+      apiClient.post(`${BASE}/items/${id}/documents`, form, { headers: { "Content-Type": "multipart/form-data" } }),
+    );
+  },
+  removeDocument: (id: number, documentId: number) =>
+    data<StockItemDetail>(apiClient.delete(`${BASE}/items/${id}/documents/${documentId}`)),
+
+  /* Référentiels */
+  listCategories: (includeInactive = false) =>
+    data<StockCategory[]>(apiClient.get(`${BASE}/categories`, { params: includeInactive ? { includeInactive: "true" } : {} })),
+  createCategory: (payload: { name: string; code: string; parentId?: number | null; sortOrder?: number }) =>
+    data<StockCategory>(apiClient.post(`${BASE}/categories`, payload)),
+  updateCategory: (id: number, payload: Partial<{ name: string; code: string; parentId: number | null; sortOrder: number; isActive: boolean }>) =>
+    data<StockCategory>(apiClient.put(`${BASE}/categories/${id}`, payload)),
+
+  listSuppliers: (params: { search?: string; includeInactive?: boolean } = {}) =>
+    data<Supplier[]>(apiClient.get(`${BASE}/suppliers`, { params: clean(params) })),
+  createSupplier: (payload: Partial<Supplier>) => data<Supplier>(apiClient.post(`${BASE}/suppliers`, payload)),
+  updateSupplier: (id: number, payload: Partial<Supplier>) => data<Supplier>(apiClient.put(`${BASE}/suppliers/${id}`, payload)),
+
+  listWarehouses: (includeInactive = false) =>
+    data<Warehouse[]>(apiClient.get(`${BASE}/warehouses`, { params: includeInactive ? { includeInactive: "true" } : {} })),
+  createWarehouse: (payload: { name: string; code: string; type?: string; locationId?: number | null; description?: string | null }) =>
+    data<Warehouse>(apiClient.post(`${BASE}/warehouses`, payload)),
+  updateWarehouse: (id: number, payload: Partial<{ name: string; code: string; type: string; locationId: number | null; description: string | null; isActive: boolean }>) =>
+    data<Warehouse>(apiClient.put(`${BASE}/warehouses/${id}`, payload)),
+  createBin: (warehouseId: number, payload: { code: string; zone?: string | null; rack?: string | null; shelf?: string | null; bin?: string | null; description?: string | null }) =>
+    data(apiClient.post(`${BASE}/warehouses/${warehouseId}/bins`, payload)),
+  updateBin: (binId: number, payload: Partial<{ code: string; zone: string | null; rack: string | null; shelf: string | null; bin: string | null; description: string | null; isActive: boolean }>) =>
+    data(apiClient.put(`${BASE}/bins/${binId}`, payload)),
+
+  audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
+    data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),
+};
+
+type ApiError = { response?: { status?: number; data?: { message?: string; errors?: { field?: string; message?: string }[] } } };
+
+/** Message lisible : message du serveur + première erreur de champ (validation). */
+export const stockErrorMessage = (error: unknown, fallback: string): string => {
+  const payload = (error as ApiError).response?.data;
+  const first = payload?.errors?.[0];
+  if (payload?.message && first?.message) {
+    return `${payload.message} — ${first.field ? `${first.field} : ` : ""}${first.message}`;
+  }
+  return payload?.message || fallback;
+};
+
+/** URL affichable d'un fichier stocké par le serveur (« /uploads/… »). */
+export const fileUrl = (path: string): string => {
+  if (/^https?:\/\//i.test(path)) return path;
+  const origin = (apiClient.defaults.baseURL ?? "").replace(/\/api\/?$/, "");
+  return `${origin}${path.startsWith("/") ? "" : "/"}${path}`;
+};

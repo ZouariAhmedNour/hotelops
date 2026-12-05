@@ -10,7 +10,12 @@ import TicketCreatePage from "../../features/maintenance/pages/TicketCreatePage"
 import TicketDetailPage from "../../features/maintenance/pages/TicketDetailPage";
 
 import HousekeepingPage from "../../features/housekeeping/pages/HousekeepingPage";
-import StockPage from "../../features/stock/pages/StockPage";
+import StockCatalogPage from "../../features/stock/pages/StockCatalogPage";
+import StockItemDetailPage from "../../features/stock/pages/StockItemDetailPage";
+import StockItemFormPage from "../../features/stock/pages/StockItemFormPage";
+import StockSuppliersPage from "../../features/stock/pages/StockSuppliersPage";
+import StockWarehousesPage from "../../features/stock/pages/StockWarehousesPage";
+import StockCategoriesPage from "../../features/stock/pages/StockCategoriesPage";
 import FinancePage from "../../features/finance/pages/FinancePage";
 import ReportsPage from "../../features/reports/pages/ReportsPage";
 import UsersPage from "../../features/users/pages/UsersPage";
@@ -121,10 +126,23 @@ const AppRouter = () => {
 
             <Route
               element={
+                <RoleGuard allowedRoles={[ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT]} />
+              }
+            >
+              <Route path={ROUTES.STOCKS} element={<StockCatalogPage />} />
+              <Route path={ROUTES.STOCK_ITEM_DETAIL} element={<StockItemDetailPage />} />
+              <Route path={ROUTES.STOCK_WAREHOUSES} element={<StockWarehousesPage />} />
+            </Route>
+
+            <Route
+              element={
                 <RoleGuard allowedRoles={[ROLES.ADMIN, ROLES.CHEF_MAINT]} />
               }
             >
-              <Route path={ROUTES.STOCKS} element={<StockPage />} />
+              <Route path={ROUTES.STOCK_ITEM_CREATE} element={<StockItemFormPage />} />
+              <Route path={ROUTES.STOCK_ITEM_EDIT} element={<StockItemFormPage />} />
+              <Route path={ROUTES.STOCK_SUPPLIERS} element={<StockSuppliersPage />} />
+              <Route path={ROUTES.STOCK_CATEGORIES} element={<StockCategoriesPage />} />
             </Route>
 
             <Route

@@ -11,6 +11,12 @@ export const ROUTES = {
   USERS: "/users",
   HOUSEKEEPING: "/housekeeping",
   STOCKS: "/stocks",
+  STOCK_ITEM_CREATE: "/stocks/items/new",
+  STOCK_ITEM_DETAIL: "/stocks/items/:id",
+  STOCK_ITEM_EDIT: "/stocks/items/:id/edit",
+  STOCK_SUPPLIERS: "/stocks/suppliers",
+  STOCK_WAREHOUSES: "/stocks/warehouses",
+  STOCK_CATEGORIES: "/stocks/categories",
   FINANCE: "/finance",
   REPORTS: "/reports",
 
