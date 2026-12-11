@@ -110,6 +110,16 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         path: ROUTES.STOCK_SUPPLIERS,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
+       {
+        label: "Mouvements",
+        path: ROUTES.STOCK_MOVEMENTS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
+        label: "Réception",
+        path: ROUTES.STOCK_RECEIPT,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
     ],
   },
   {

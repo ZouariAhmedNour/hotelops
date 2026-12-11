@@ -1,0 +1,102 @@
+// =====================================================================
+// Magasin de maintenance — PR 2 : quantités, lots et mouvements.
+// Règle d'or : une quantité ne change JAMAIS sans un StockMovement.
+// Les mouvements ne sont ni modifiés ni supprimés : une erreur se corrige
+// par un mouvement d'annulation (reversalOf) ou un ajustement motivé.
+// =====================================================================
+
+/// Lot reçu (numéro de lot / péremption) ou unité sérialisée (n° de série).
+model StockLot {
+  id           Int       @id @default(autoincrement())
+  itemId       Int
+  lotNumber    String?
+  serialNumber String?
+  expiresAt    DateTime? @db.Date
+  supplierId   Int?
+  /// Coût d'achat unitaire constaté à la réception
+  unitCost     Decimal?  @db.Decimal(12, 2)
+  receivedAt   DateTime  @default(now())
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  item      StockItem       @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  supplier  Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  balances  StockBalance[]
+  movements StockMovement[]
+
+  @@unique([itemId, lotNumber])
+  @@unique([itemId, serialNumber])
+  @@index([itemId, expiresAt])
+}
+
+/// Quantité présente : article × emplacement × lot × état.
+/// Modifiée uniquement par stockMovementService, dans la même transaction
+/// que le mouvement qui l'explique.
+model StockBalance {
+  id       Int     @id @default(autoincrement())
+  /// Clé technique unique « itemId:binId:lotId|0:état » (évite les doublons quand lotId est vide)
+  key      String  @unique
+  itemId   Int
+  binId    Int
+  lotId    Int?
+  /// AVAILABLE (disponible) ou QUARANTINE (bloqué)
+  status   String  @default("AVAILABLE")
+  quantity Decimal @default(0) @db.Decimal(12, 3)
+  updatedAt DateTime @updatedAt
+
+  item StockItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  bin  StockBin  @relation(fields: [binId], references: [id], onDelete: Restrict)
+  lot  StockLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, status])
+  @@index([binId])
+  @@index([lotId])
+}
+
+/// Journal des mouvements (immuable).
+model StockMovement {
+  id           Int      @id @default(autoincrement())
+  /// RECEIPT, ISSUE, RETURN, TRANSFER, ADJUSTMENT, QUARANTINE, RELEASE, SCRAP, REVERSAL
+  type         String
+  itemId       Int
+  lotId        Int?
+  /// Toujours positive ; le sens est donné par from/to
+  quantity     Decimal  @db.Decimal(12, 3)
+  fromBinId    Int?
+  fromStatus   String?
+  toBinId      Int?
+  toStatus     String?
+  unitCost     Decimal? @db.Decimal(12, 2)
+  /// Motif codifié (ajustement, rebut, quarantaine, sortie…)
+  reason       String?
+  notes        String?
+  /// N° de bon de livraison, de bon de sortie…
+  reference    String?
+  /// Regroupe les lignes d'une même réception
+  batchId      String?
+  supplierId   Int?
+  ticketId     Int?
+  userId       Int?
+  /// Mouvement annulé par celui-ci (une seule annulation possible)
+  reversalOfId Int?     @unique
+  createdAt    DateTime @default(now())
+
+  item       StockItem          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  lot        StockLot?          @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  fromBin    StockBin?          @relation("StockMovementFromBin", fields: [fromBinId], references: [id], onDelete: Restrict)
+  toBin      StockBin?          @relation("StockMovementToBin", fields: [toBinId], references: [id], onDelete: Restrict)
+  supplier   Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  ticket     MaintenanceTicket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  user       User?              @relation("StockMovementUser", fields: [userId], references: [id], onDelete: SetNull)
+  reversalOf StockMovement?     @relation("StockMovementReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy StockMovement?     @relation("StockMovementReversal")
+
+  @@index([itemId, createdAt])
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@index([ticketId])
+  @@index([batchId])
+  @@index([fromBinId])
+  @@index([toBinId])
+  @@index([userId])
+}

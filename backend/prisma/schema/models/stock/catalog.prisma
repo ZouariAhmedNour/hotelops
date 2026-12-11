@@ -22,6 +22,8 @@ model Supplier {
   updatedAt   DateTime @updatedAt
 
   items StockItemSupplier[]
+  lots      StockLot[]
+  movements StockMovement[]
 
   @@index([isActive])
   @@index([name])
@@ -80,6 +82,9 @@ model StockBin {
 
   warehouse       Warehouse   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   defaultForItems StockItem[] @relation("StockItemDefaultBin")
+  balances        StockBalance[]
+  movementsFrom   StockMovement[] @relation("StockMovementFromBin")
+  movementsTo     StockMovement[] @relation("StockMovementToBin")
 
   @@unique([warehouseId, code])
   @@index([warehouseId, isActive])
@@ -133,6 +138,10 @@ model StockItem {
   suppliers        StockItemSupplier[]
   compatibleAssets StockItemAsset[]
   documents        StockItemDocument[]
+
+  lots             StockLot[]
+  balances         StockBalance[]
+  movements        StockMovement[]
 
   @@index([categoryId])
   @@index([type, status])

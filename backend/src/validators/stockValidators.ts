@@ -8,6 +8,12 @@ import {
   STOCK_ITEM_TYPES,
   STOCK_UNITS,
   WAREHOUSE_TYPES,
+  ADJUSTMENT_REASONS,
+  ISSUE_REASONS,
+  QUARANTINE_REASONS,
+  SCRAP_REASONS,
+  STOCK_BALANCE_STATUSES,
+  STOCK_MOVEMENT_TYPES,
 } from '../types/stock.types';
 
 /* ------------------------------ Briques ------------------------------ */
@@ -170,6 +176,7 @@ export const listItemsQuerySchema = paginationQuery.extend({
   supplierId: queryId.optional(),
   assetId: queryId.optional(),
   includeArchived: boolFlag.optional(),
+  lowStock: boolFlag.optional(),
   sortBy: z.enum(['name', 'sku', 'createdAt', 'updatedAt', 'criticality']).default('name'),
   sortOrder: z.enum(['asc', 'desc']).default('asc'),
 });
@@ -211,3 +218,127 @@ export const auditQuerySchema = paginationQuery.extend({
   entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY']).optional(),
   entityId: queryId.optional(),
 });
+
+/* ===================== PR 2 : quantités et mouvements ===================== */
+
+/** Quantité d'un mouvement : strictement positive, 3 décimales maximum. */
+const moveQty = z
+  .number()
+  .positive()
+  .max(9_999_999)
+  .refine((value) => Math.abs(Math.round(value * 1000) - value * 1000) < 1e-6, '3 décimales maximum');
+const lotText = z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9._/ -]+$/, 'Lettres, chiffres, espace et . _ - / uniquement');
+const ticketNumber = z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9._/-]+$/, 'Numéro de ticket invalide');
+const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date AAAA-MM-JJ attendue');
+
+export const receiptLineSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  quantity: moveQty,
+  lotNumber: lotText.optional().nullable(),
+  expiresAt: isoDate.optional().nullable(),
+  serialNumbers: z.array(lotText).max(200).optional(),
+  unitCost: money.optional().nullable(),
+});
+
+export const receiptSchema = z.object({
+  supplierId: dbId.optional().nullable(),
+  reference: optionalText(60),
+  notes: optionalText(1000),
+  lines: z.array(receiptLineSchema).min(1).max(100),
+});
+export type ReceiptInput = z.infer<typeof receiptSchema>;
+export type ReceiptLineInput = z.infer<typeof receiptLineSchema>;
+
+export const issueSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  quantity: moveQty,
+  reason: z.enum(ISSUE_REASONS),
+  ticketNumber: ticketNumber.optional().nullable(),
+  notes: optionalText(1000),
+});
+export type IssueInput = z.infer<typeof issueSchema>;
+
+export const returnSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  quantity: moveQty,
+  /** GOOD : remis en stock disponible ; DEFECTIVE : mis en quarantaine */
+  condition: z.enum(['GOOD', 'DEFECTIVE']),
+  ticketNumber: ticketNumber.optional().nullable(),
+  notes: optionalText(1000),
+});
+export type ReturnInput = z.infer<typeof returnSchema>;
+
+export const transferSchema = z
+  .object({
+    itemId: dbId,
+    lotId: dbId.optional().nullable(),
+    fromBinId: dbId,
+    toBinId: dbId,
+    status: z.enum(STOCK_BALANCE_STATUSES).default('AVAILABLE'),
+    quantity: moveQty,
+    notes: optionalText(1000),
+  })
+  .refine((value) => value.fromBinId !== value.toBinId, { message: 'Emplacement d’arrivée identique au départ', path: ['toBinId'] });
+export type TransferInput = z.infer<typeof transferSchema>;
+
+export const adjustSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  status: z.enum(STOCK_BALANCE_STATUSES).default('AVAILABLE'),
+  /** Quantité réellement comptée : l'écart est calculé par le serveur */
+  countedQty: z.number().nonnegative().max(9_999_999),
+  reason: z.enum(ADJUSTMENT_REASONS),
+  notes: safeText(3, 1000),
+});
+export type AdjustInput = z.infer<typeof adjustSchema>;
+
+export const quarantineSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  quantity: moveQty,
+  reason: z.enum(QUARANTINE_REASONS),
+  notes: optionalText(1000),
+});
+export type QuarantineInput = z.infer<typeof quarantineSchema>;
+
+export const releaseSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  quantity: moveQty,
+  notes: safeText(3, 1000),
+});
+export type ReleaseInput = z.infer<typeof releaseSchema>;
+
+export const scrapSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  status: z.enum(STOCK_BALANCE_STATUSES).default('AVAILABLE'),
+  quantity: moveQty,
+  reason: z.enum(SCRAP_REASONS),
+  notes: safeText(3, 1000),
+});
+export type ScrapInput = z.infer<typeof scrapSchema>;
+
+export const reverseSchema = z.object({ notes: safeText(3, 1000) });
+
+export const listMovementsQuerySchema = paginationQuery.extend({
+  itemId: queryId.optional(),
+  warehouseId: queryId.optional(),
+  binId: queryId.optional(),
+  type: z.enum(STOCK_MOVEMENT_TYPES).optional(),
+  ticketId: queryId.optional(),
+  userId: queryId.optional(),
+  batchId: z.string().trim().uuid().optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+});
+export type ListMovementsQuery = z.infer<typeof listMovementsQuerySchema>;

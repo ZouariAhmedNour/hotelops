@@ -11,6 +11,7 @@ import { stockApi, stockErrorMessage } from "../api/stockApi";
 import { useStockMeta } from "../hooks/useStockMeta";
 import { CriticalityPill, Feedback, StatusPill } from "../components/Pills";
 import { ItemAssetsCard, ItemDocumentsCard, ItemPhotosCard, ItemSuppliersCard } from "../components/ItemRelationsCards";
+import ItemStockCard from "../components/ItemStockCard";
 import { AUDIT_ACTION_LABELS, ITEM_TYPE_LABELS, UNIT_LABELS, formatDate, formatPrice, formatQty, personName } from "../utils/labels";
 import type { AuditEvent, StockItemDetail } from "../types/stock.types";
 
@@ -142,7 +143,7 @@ const StockItemDetailPage = () => {
               {can("VIEW_COSTS") && <Field label="Prix d’achat indicatif" value={formatPrice(item.unitCost, item.currency)} />}
             </dl>
           </Card>
-
+  <ItemStockCard item={item} meta={meta} can={can} onMessage={setMessage} />
           {item.isStocked && (
             <Card className="p-5">
               <h2 className="text-lg font-semibold text-[#13234b]">Seuils de réapprovisionnement</h2>
@@ -153,7 +154,6 @@ const StockItemDetailPage = () => {
                 <Field label="Sécurité" value={formatQty(item.safetyQty, item.unit)} />
                 <Field label="Délai fournisseur" value={item.leadTimeDays != null ? `${item.leadTimeDays} jour(s)` : null} />
               </dl>
-              <p className="mt-4 text-xs text-slate-400">Les quantités en stock par emplacement seront affichées ici dès l’activation des mouvements de stock.</p>
             </Card>
           )}
 

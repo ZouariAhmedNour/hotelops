@@ -20,6 +20,12 @@ export const STOCK_CAPABILITIES = {
   VIEW_COSTS: ['ADMIN', 'CHEF_MAINT'],
   /** Consulter la piste d'audit. */
   VIEW_AUDIT: ['ADMIN', 'CHEF_MAINT'],
+  /** Sortir des pièces et les retourner au magasin (techniciens compris). */
+  ISSUE_STOCK: ['ADMIN', 'CHEF_MAINT', 'MAINTENANCE_AGENT', 'MAINTENANCE'],
+  /** Réceptionner, transférer, mettre en quarantaine / libérer. */
+  MOVE_STOCK: ['ADMIN', 'CHEF_MAINT'],
+  /** Ajuster après comptage, rebuter, annuler un mouvement. */
+  ADJUST_STOCK: ['ADMIN', 'CHEF_MAINT'],
 } as const;
 
 export type StockCapability = keyof typeof STOCK_CAPABILITIES;

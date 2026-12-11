@@ -9,6 +9,7 @@ import { uploadDir } from '../config/env';
 import * as itemService from '../services/stock/stockItemService';
 import * as settingsService from '../services/stock/stockSettingsService';
 import { listAudit } from '../services/stock/stockAuditService';
+import * as movementService from '../services/stock/stockMovementService';
 import {
   addCompatibleAssetSchema,
   auditQuerySchema,
@@ -26,6 +27,16 @@ import {
   updateSupplierSchema,
   updateWarehouseSchema,
   upsertItemSupplierSchema,
+  adjustSchema,
+  issueSchema,
+  listMovementsQuerySchema,
+  quarantineSchema,
+  receiptSchema,
+  releaseSchema,
+  returnSchema,
+  reverseSchema,
+  scrapSchema,
+  transferSchema,
 } from '../validators/stockValidators';
 import {
   DEFAULT_CURRENCY,
@@ -35,6 +46,11 @@ import {
   STOCK_ITEM_TYPES,
   STOCK_UNITS,
   WAREHOUSE_TYPES,
+  ADJUSTMENT_REASONS,
+  ISSUE_REASONS,
+  QUARANTINE_REASONS,
+  SCRAP_REASONS,
+  STOCK_MOVEMENT_TYPES,
 } from '../types/stock.types';
 import { parseBody, parseId, parseQuery } from '../utils/validate';
 import { currentUserId } from '../utils/requestUser';
@@ -75,6 +91,11 @@ export async function meta(req: AuthRequest, res: Response): Promise<void> {
     statuses: STOCK_ITEM_STATUSES,
     warehouseTypes: WAREHOUSE_TYPES,
     documentTypes: STOCK_DOCUMENT_TYPES,
+     movementTypes: STOCK_MOVEMENT_TYPES,
+    issueReasons: ISSUE_REASONS,
+    adjustmentReasons: ADJUSTMENT_REASONS,
+    scrapReasons: SCRAP_REASONS,
+    quarantineReasons: QUARANTINE_REASONS,
   });
 }
 
@@ -238,4 +259,72 @@ export async function updateBin(req: AuthRequest, res: Response): Promise<void> 
 export async function audit(req: AuthRequest, res: Response): Promise<void> {
   const query = parseQuery(auditQuerySchema, req.query);
   success(res, await listAudit(query));
+}
+
+
+
+/* ===================== PR 2 : quantités et mouvements ===================== */
+
+export async function itemStock(req: AuthRequest, res: Response): Promise<void> {
+  const stock = await movementService.getItemStock(parseId(req.params.id));
+  success(res, { ...stock, recentMovements: stripCosts(req, { items: stock.recentMovements }).items });
+}
+
+export async function itemLots(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await movementService.listItemLots(parseId(req.params.id)));
+}
+
+export async function listMovements(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(listMovementsQuerySchema, req.query);
+  success(res, stripCosts(req, await movementService.listMovements(query)));
+}
+
+export async function getMovement(req: AuthRequest, res: Response): Promise<void> {
+  success(res, stripCosts(req, await movementService.getMovement(parseId(req.params.id))));
+}
+
+export async function receive(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(receiptSchema, req.body);
+  const result = await movementService.receive(data, currentUserId(req));
+  success(res, { ...result, movements: stripCosts(req, { items: result.movements }).items }, 'Réception enregistrée', 201);
+}
+
+export async function issue(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(issueSchema, req.body);
+  success(res, stripCosts(req, await movementService.issue(data, currentUserId(req))), 'Sortie enregistrée', 201);
+}
+
+export async function returnToStock(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(returnSchema, req.body);
+  success(res, stripCosts(req, await movementService.returnToStock(data, currentUserId(req))), 'Retour enregistré', 201);
+}
+
+export async function transfer(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(transferSchema, req.body);
+  success(res, stripCosts(req, await movementService.transfer(data, currentUserId(req))), 'Transfert enregistré', 201);
+}
+
+export async function adjust(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(adjustSchema, req.body);
+  success(res, stripCosts(req, await movementService.adjust(data, currentUserId(req))), 'Ajustement enregistré', 201);
+}
+
+export async function quarantine(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(quarantineSchema, req.body);
+  success(res, stripCosts(req, await movementService.quarantine(data, currentUserId(req))), 'Mis en quarantaine', 201);
+}
+
+export async function release(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(releaseSchema, req.body);
+  success(res, stripCosts(req, await movementService.release(data, currentUserId(req))), 'Libéré de la quarantaine', 201);
+}
+
+export async function scrap(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(scrapSchema, req.body);
+  success(res, stripCosts(req, await movementService.scrap(data, currentUserId(req))), 'Mise au rebut enregistrée', 201);
+}
+
+export async function reverseMovement(req: AuthRequest, res: Response): Promise<void> {
+  const { notes } = parseBody(reverseSchema, req.body);
+  success(res, stripCosts(req, await movementService.reverse(parseId(req.params.id), notes, currentUserId(req))), 'Mouvement annulé', 201);
 }

@@ -10,6 +10,10 @@ import type {
   StockMeta,
   Supplier,
   Warehouse,
+  ItemLot,
+  ItemStock,
+  ReceiptLinePayload,
+  StockMovement,
 } from "../types/stock.types";
 
 const BASE = "/stock";
@@ -27,10 +31,23 @@ export interface ItemFilters {
   warehouseId?: number;
   supplierId?: number;
   includeArchived?: boolean;
+  lowStock?: boolean;
   sortBy?: "name" | "sku" | "createdAt" | "updatedAt" | "criticality";
   sortOrder?: "asc" | "desc";
 }
 
+export type MovementKind = "issue" | "return" | "transfer" | "adjust" | "quarantine" | "release" | "scrap";
+
+export interface MovementFilters {
+  page?: number;
+  limit?: number;
+  itemId?: number;
+  warehouseId?: number;
+  type?: string;
+  batchId?: string;
+  from?: string;
+  to?: string;
+}
 /** Retire les valeurs vides : une chaîne vide ferait échouer la validation du serveur. */
 const clean = (params: object) =>
   Object.fromEntries(
@@ -116,7 +133,18 @@ export const stockApi = {
     data(apiClient.post(`${BASE}/warehouses/${warehouseId}/bins`, payload)),
   updateBin: (binId: number, payload: Partial<{ code: string; zone: string | null; rack: string | null; shelf: string | null; bin: string | null; description: string | null; isActive: boolean }>) =>
     data(apiClient.put(`${BASE}/bins/${binId}`, payload)),
-
+  
+  /* Quantités et mouvements */
+  itemStock: (id: number) => data<ItemStock>(apiClient.get(`${BASE}/items/${id}/stock`)),
+  itemLots: (id: number) => data<ItemLot[]>(apiClient.get(`${BASE}/items/${id}/lots`)),
+  listMovements: (filters: MovementFilters) =>
+    data<Paginated<StockMovement>>(apiClient.get(`${BASE}/movements`, { params: clean(filters) })),
+  receive: (payload: { supplierId?: number | null; reference?: string | null; notes?: string | null; lines: ReceiptLinePayload[] }) =>
+    data<{ batchId: string; movements: StockMovement[] }>(apiClient.post(`${BASE}/movements/receipt`, payload)),
+  move: (kind: MovementKind, payload: Record<string, unknown>) =>
+    data<StockMovement>(apiClient.post(`${BASE}/movements/${kind}`, payload)),
+  reverse: (id: number, notes: string) => data<StockMovement>(apiClient.post(`${BASE}/movements/${id}/reverse`, { notes })),
+  
   audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
     data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),
 };

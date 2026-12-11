@@ -2,7 +2,15 @@
 
 export type Decimal = string | number | null;
 
-export type StockCapability = "VIEW" | "MANAGE_ITEMS" | "MANAGE_SETTINGS" | "VIEW_COSTS" | "VIEW_AUDIT";
+export type StockCapability =
+  | "VIEW"
+  | "MANAGE_ITEMS"
+  | "MANAGE_SETTINGS"
+  | "VIEW_COSTS"
+  | "VIEW_AUDIT"
+  | "ISSUE_STOCK"
+  | "MOVE_STOCK"
+  | "ADJUST_STOCK";
 
 export interface StockMeta {
   capabilities: StockCapability[];
@@ -13,6 +21,11 @@ export interface StockMeta {
   statuses: string[];
   warehouseTypes: string[];
   documentTypes: string[];
+  movementTypes: string[];
+  issueReasons: string[];
+  adjustmentReasons: string[];
+  scrapReasons: string[];
+  quarantineReasons: string[];
 }
 
 export interface PersonRef {
@@ -96,6 +109,8 @@ export interface StockItemSummary {
   defaultBin: BinRef | null;
   defaultBinLabel: string | null;
   _count: { suppliers: number; compatibleAssets: number };
+   /** Présent dans la liste du catalogue */
+  stock?: { available: number; quarantine: number };
 }
 
 export interface ItemSupplierLink {
@@ -200,4 +215,72 @@ export interface AuditEvent {
   changes: Record<string, unknown> | null;
   createdAt: string;
   user: PersonRef | null;
+}
+
+
+/* ===================== PR 2 : quantités et mouvements ===================== */
+
+export type BalanceStatus = "AVAILABLE" | "QUARANTINE";
+
+export interface LotRef {
+  id: number;
+  lotNumber: string | null;
+  serialNumber: string | null;
+  expiresAt: string | null;
+}
+
+export interface StockBalanceRow {
+  id: number;
+  status: BalanceStatus;
+  quantity: Decimal;
+  bin: BinRef & { label: string; isActive: boolean };
+  lot: (LotRef & { isExpired: boolean; isExpiringSoon: boolean }) | null;
+}
+
+export interface StockMovement {
+  id: number;
+  type: string;
+  quantity: Decimal;
+  fromStatus: BalanceStatus | null;
+  toStatus: BalanceStatus | null;
+  unitCost: Decimal;
+  reason: string | null;
+  notes: string | null;
+  reference: string | null;
+  batchId: string | null;
+  reversalOfId: number | null;
+  createdAt: string;
+  item: { id: number; sku: string; name: string; unit: string };
+  lot: LotRef | null;
+  fromBinLabel: string | null;
+  toBinLabel: string | null;
+  supplier: { id: number; name: string } | null;
+  ticket: { id: number; ticketNumber: string; title: string } | null;
+  user: PersonRef | null;
+  reversedBy: { id: number; createdAt: string } | null;
+}
+
+export interface ItemStock {
+  itemId: number;
+  unit: string;
+  totals: { available: number; quarantine: number; total: number };
+  alerts: { belowReorderPoint: boolean; belowMin: boolean; aboveMax: boolean; expiredLots: number; expiringSoonLots: number };
+  balances: StockBalanceRow[];
+  recentMovements: StockMovement[];
+}
+
+export interface ItemLot extends LotRef {
+  receivedAt: string;
+  isExpired: boolean;
+  inStock: number;
+}
+
+export interface ReceiptLinePayload {
+  itemId: number;
+  binId: number;
+  quantity: number;
+  lotNumber?: string | null;
+  expiresAt?: string | null;
+  serialNumbers?: string[];
+  unitCost?: number | null;
 }
