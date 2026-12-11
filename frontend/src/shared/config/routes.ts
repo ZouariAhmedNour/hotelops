@@ -17,6 +17,8 @@ export const ROUTES = {
   STOCK_SUPPLIERS: "/stocks/suppliers",
   STOCK_WAREHOUSES: "/stocks/warehouses",
   STOCK_CATEGORIES: "/stocks/categories",
+  STOCK_MOVEMENTS: "/stocks/movements",
+  STOCK_RECEIPT: "/stocks/receipt",
   FINANCE: "/finance",
   REPORTS: "/reports",
 

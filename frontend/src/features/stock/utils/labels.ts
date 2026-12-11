@@ -93,3 +93,61 @@ export const formatDate = (iso: string | null | undefined): string =>
 
 export const personName = (person: { firstName: string; lastName: string } | null | undefined): string =>
   person ? `${person.firstName} ${person.lastName}` : "—";
+
+
+/* ===================== PR 2 : quantités et mouvements ===================== */
+
+export const MOVEMENT_TYPE_META: Record<string, { label: string; className: string }> = {
+  RECEIPT: { label: "Réception", className: "bg-emerald-100 text-emerald-800" },
+  ISSUE: { label: "Sortie", className: "bg-sky-100 text-sky-800" },
+  RETURN: { label: "Retour", className: "bg-teal-100 text-teal-800" },
+  TRANSFER: { label: "Transfert", className: "bg-indigo-100 text-indigo-800" },
+  ADJUSTMENT: { label: "Ajustement", className: "bg-amber-100 text-amber-800" },
+  QUARANTINE: { label: "Quarantaine", className: "bg-orange-100 text-orange-800" },
+  RELEASE: { label: "Libération", className: "bg-lime-100 text-lime-800" },
+  SCRAP: { label: "Rebut", className: "bg-red-100 text-red-700" },
+  REVERSAL: { label: "Annulation", className: "bg-slate-200 text-slate-700" },
+};
+
+export const BALANCE_STATUS_LABELS: Record<string, string> = {
+  AVAILABLE: "Disponible",
+  QUARANTINE: "Quarantaine",
+};
+
+export const REASON_LABELS: Record<string, string> = {
+  // Sorties
+  WORK_ORDER: "Intervention (ticket)",
+  PREVENTIVE: "Maintenance préventive",
+  INTERNAL_USE: "Usage interne",
+  LOAN: "Prêt",
+  // Ajustements
+  COUNT_CORRECTION: "Correction après comptage",
+  FOUND: "Article retrouvé",
+  LOST: "Perte / disparition",
+  DATA_ENTRY_ERROR: "Erreur de saisie",
+  // Rebut
+  DAMAGED: "Endommagé",
+  EXPIRED: "Périmé",
+  DEFECTIVE: "Défectueux",
+  OBSOLETE: "Obsolète",
+  // Quarantaine
+  SUSPECTED_DEFECT: "Défaut suspecté",
+  AWAITING_INSPECTION: "En attente de contrôle",
+  SUPPLIER_RETURN: "Retour fournisseur prévu",
+  RECALL: "Rappel fabricant",
+  // Retours
+  GOOD: "Bon état",
+  OTHER: "Autre",
+};
+
+export const lotLabel = (lot: { lotNumber: string | null; serialNumber: string | null; expiresAt?: string | null } | null): string => {
+  if (!lot) return "—";
+  const name = lot.serialNumber ? `N° ${lot.serialNumber}` : `Lot ${lot.lotNumber ?? "?"}`;
+  return lot.expiresAt ? `${name} · pér. ${new Date(lot.expiresAt).toLocaleDateString("fr-FR", { timeZone: "UTC" })}` : name;
+};
+
+/** Sens d'un mouvement pour l'affichage : +, − ou ⇄ (changement sans variation du total). */
+export const movementSign = (movement: { fromBinLabel: string | null; toBinLabel: string | null; type: string }): "+" | "−" | "⇄" => {
+  if (movement.fromBinLabel && movement.toBinLabel) return "⇄";
+  return movement.toBinLabel ? "+" : "−";
+};

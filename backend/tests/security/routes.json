@@ -173,5 +173,18 @@
 ["PUT", "/api/stock/warehouses/:id", "staff"],
 ["POST", "/api/stock/warehouses/:id/bins", "staff"],
 ["PUT", "/api/stock/bins/:binId", "staff"],
-["GET", "/api/stock/audit", "staff"]
+["GET", "/api/stock/audit", "staff"],
+["GET", "/api/stock/items/:id/stock", "staff"],
+["GET", "/api/stock/items/:id/lots", "staff"],
+["GET", "/api/stock/movements", "staff"],
+["GET", "/api/stock/movements/:id", "staff"],
+["POST", "/api/stock/movements/receipt", "staff"],
+["POST", "/api/stock/movements/issue", "staff"],
+["POST", "/api/stock/movements/return", "staff"],
+["POST", "/api/stock/movements/transfer", "staff"],
+["POST", "/api/stock/movements/adjust", "staff"],
+["POST", "/api/stock/movements/quarantine", "staff"],
+["POST", "/api/stock/movements/release", "staff"],
+["POST", "/api/stock/movements/scrap", "staff"],
+["POST", "/api/stock/movements/:id/reverse", "staff"]
 ]

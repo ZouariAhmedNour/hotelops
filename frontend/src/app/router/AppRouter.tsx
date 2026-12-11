@@ -43,6 +43,9 @@ import LocationHistoryPage from "../../features/locations/pages/LocationHistoryP
 import ServicesDashboardPage from "../../features/services/pages/ServicesDashboardPage";
 import ServiceCatalogPage from "../../features/services/pages/ServiceCatalogPage";
 
+import StockMovementsPage from "../../features/stock/pages/StockMovementsPage";
+import StockReceiptPage from "../../features/stock/pages/StockReceiptPage";
+
 const AppRouter = () => {
   return (
     <BrowserRouter>
@@ -132,6 +135,7 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCKS} element={<StockCatalogPage />} />
               <Route path={ROUTES.STOCK_ITEM_DETAIL} element={<StockItemDetailPage />} />
               <Route path={ROUTES.STOCK_WAREHOUSES} element={<StockWarehousesPage />} />
+              <Route path={ROUTES.STOCK_MOVEMENTS} element={<StockMovementsPage />} />
             </Route>
 
             <Route
@@ -143,6 +147,7 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_ITEM_EDIT} element={<StockItemFormPage />} />
               <Route path={ROUTES.STOCK_SUPPLIERS} element={<StockSuppliersPage />} />
               <Route path={ROUTES.STOCK_CATEGORIES} element={<StockCategoriesPage />} />
+              <Route path={ROUTES.STOCK_RECEIPT} element={<StockReceiptPage />} />
             </Route>
 
             <Route

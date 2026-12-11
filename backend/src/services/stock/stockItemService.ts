@@ -10,6 +10,7 @@ import { conflict, notFound, unprocessable } from '../../utils/appError';
 import { buildPageMeta } from '../../types/service.types';
 import { DEFAULT_CURRENCY, formatBinLabel } from '../../types/stock.types';
 import { diffChanges, recordAudit } from './stockAuditService';
+import { lowStockItemIds, quantityOnHand, stockTotalsFor } from './stockMovementService';
 import type {
   AddCompatibleAssetInput,
   CreateItemInput,
@@ -120,7 +121,9 @@ const withBinLabel = <T extends WithBin>(item: T) => ({
 /* ------------------------------ Lecture ------------------------------ */
 
 export async function listItems(query: ListItemsQuery) {
+  const lowStockIds = query.lowStock ? await lowStockItemIds() : null;
   const where: Prisma.StockItemWhereInput = {
+    ...(lowStockIds ? { id: { in: lowStockIds } } : {}),
     ...(query.includeArchived ? {} : { archivedAt: null }),
     ...(query.type ? { type: query.type } : {}),
     ...(query.status ? { status: query.status } : {}),
@@ -129,7 +132,6 @@ export async function listItems(query: ListItemsQuery) {
     ...(query.categoryId
       ? { OR: [{ categoryId: query.categoryId }, { category: { parentId: query.categoryId } }] }
       : {}),
-    ...(query.warehouseId ? { defaultBin: { warehouseId: query.warehouseId } } : {}),
     ...(query.supplierId ? { suppliers: { some: { supplierId: query.supplierId } } } : {}),
     ...(query.assetId ? { compatibleAssets: { some: { assetId: query.assetId } } } : {}),
     ...(query.search
@@ -150,6 +152,20 @@ export async function listItems(query: ListItemsQuery) {
       : {}),
   };
 
+   // Magasin : article rangé par défaut dans ce magasin OU y ayant du stock.
+  if (query.warehouseId) {
+    const existing = where.AND ? (Array.isArray(where.AND) ? where.AND : [where.AND]) : [];
+    where.AND = [
+      ...existing,
+      {
+        OR: [
+          { defaultBin: { warehouseId: query.warehouseId } },
+          { balances: { some: { quantity: { gt: 0 }, bin: { warehouseId: query.warehouseId } } } },
+        ],
+      },
+    ];
+  }
+
   // « Critique » d'abord quand on trie par criticité (ordre métier, pas alphabétique).
   const orderBy: Prisma.StockItemOrderByWithRelationInput[] =
     query.sortBy === 'criticality'
@@ -166,7 +182,14 @@ export async function listItems(query: ListItemsQuery) {
       select: listSelect,
     }),
   ]);
-  return { items: items.map(withBinLabel), meta: buildPageMeta(query.page, query.limit, total) };
+ const totals = await stockTotalsFor(items.map((item) => item.id));
+  return {
+    items: items.map((item) => ({
+      ...withBinLabel(item),
+      stock: totals.get(item.id) ?? { available: 0, quarantine: 0 },
+    })),
+    meta: buildPageMeta(query.page, query.limit, total),
+  };
 }
 
 export async function getItem(id: number) {
@@ -256,6 +279,10 @@ export async function archiveItem(id: number, userId: number | null) {
   const item = await prisma.stockItem.findUnique({ where: { id }, select: { archivedAt: true } });
   if (!item) throw notFound('Article introuvable');
   if (item.archivedAt) throw unprocessable('Article déjà archivé');
+   const onHand = await quantityOnHand({ itemId: id });
+  if (onHand > 0) {
+    throw conflict(`Il reste ${onHand.toLocaleString('fr-FR')} en stock : sortez, transférez ou rebutez ce stock avant d’archiver`);
+  }
   await prisma.$transaction(async (tx) => {
     await tx.stockItem.update({
       where: { id },

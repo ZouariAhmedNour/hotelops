@@ -12,7 +12,7 @@ import { fileUrl, stockApi, stockErrorMessage, type ItemFilters } from "../api/s
 import { useStockMeta } from "../hooks/useStockMeta";
 import { CriticalityPill, PageHeader, StatusPill } from "../components/Pills";
 import { selectClass } from "../utils/formStyles";
-import { ITEM_TYPE_LABELS, UNIT_LABELS, formatPrice } from "../utils/labels";
+import { ITEM_TYPE_LABELS, UNIT_LABELS, formatPrice, formatQty } from "../utils/labels";
 import type { Paginated, StockCategory, StockItemSummary, Warehouse } from "../types/stock.types";
 
 /** Catalogue du magasin : recherche, filtres, accès aux fiches. */
@@ -129,6 +129,11 @@ const StockCatalogPage = () => {
           <input type="checkbox" checked={Boolean(filters.includeArchived)} onChange={(e) => setFilter({ includeArchived: e.target.checked || undefined })} />
           Afficher les articles archivés
         </label>
+                <label className="mt-1 flex items-center gap-2 text-sm text-slate-500">
+          <input type="checkbox" checked={Boolean(filters.lowStock)} onChange={(e) => setFilter({ lowStock: e.target.checked || undefined })} />
+          Seulement les articles au seuil de réapprovisionnement ou en dessous
+        </label>
+
       </Card>
 
       {error ? (
@@ -138,7 +143,7 @@ const StockCatalogPage = () => {
       ) : !result || result.items.length === 0 ? (
         <EmptyState
           title="Aucun article"
-          message={filters.search || filters.categoryId || filters.type ? "Aucun article ne correspond à ces filtres." : "Le catalogue est vide : commencez par créer un article."}
+          message={filters.search || filters.categoryId || filters.type || filters.lowStock ? "Aucun article ne correspond à ces filtres." : "Le catalogue est vide : commencez par créer un article."}
         />
       ) : (
         <Card className="p-4">
@@ -150,6 +155,7 @@ const StockCatalogPage = () => {
                   <th className="py-2 pr-3">Article</th>
                   <th className="py-2 pr-3">Catégorie</th>
                   <th className="py-2 pr-3">Type</th>
+                                    <th className="py-2 pr-3 text-right">Disponible</th>
                   <th className="py-2 pr-3">Emplacement principal</th>
                   <th className="py-2 pr-3">Criticité</th>
                   <th className="py-2 pr-3">Statut</th>
@@ -184,6 +190,10 @@ const StockCatalogPage = () => {
                       {ITEM_TYPE_LABELS[item.type] ?? item.type}
                       {!item.isStocked && <span className="block text-xs text-slate-400">Acheté à la demande</span>}
                     </td>
+                     <td className="py-3 pr-3 text-right">
+                      <span className="font-semibold text-slate-800">{formatQty(item.stock?.available ?? 0)}</span>
+                      {(item.stock?.quarantine ?? 0) > 0 && <span className="block text-xs text-orange-700">+ {formatQty(item.stock?.quarantine ?? 0)} en quarantaine</span>}
+                    </td>
                     <td className="py-3 pr-3 text-slate-600">{item.defaultBinLabel ?? <span className="text-slate-400">Non défini</span>}</td>
                     <td className="py-3 pr-3"><CriticalityPill value={item.criticality} /></td>
                     <td className="py-3 pr-3"><StatusPill value={item.status} archived={Boolean(item.archivedAt)} /></td>
@@ -206,10 +216,6 @@ const StockCatalogPage = () => {
           </div>
         </Card>
       )}
-
-      <p className="text-xs text-slate-400">
-        Les quantités en stock, les mouvements et les réservations arrivent dans la prochaine étape du module.
-      </p>
     </div>
   );
 };

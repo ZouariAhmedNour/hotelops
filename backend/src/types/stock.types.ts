@@ -51,6 +51,32 @@ export const STOCK_DOCUMENT_TYPES = [
 ] as const;
 export type StockDocumentType = (typeof STOCK_DOCUMENT_TYPES)[number];
 
+/* ------------------------- PR 2 : mouvements ------------------------- */
+
+export const STOCK_MOVEMENT_TYPES = [
+  'RECEIPT', // réception fournisseur
+  'ISSUE', // sortie (intervention, usage interne)
+  'RETURN', // retour au magasin
+  'TRANSFER', // changement d'emplacement
+  'ADJUSTMENT', // correction après comptage
+  'QUARANTINE', // blocage
+  'RELEASE', // libération de quarantaine
+  'SCRAP', // rebut
+  'REVERSAL', // annulation d'un mouvement
+] as const;
+export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
+
+export const STOCK_BALANCE_STATUSES = ['AVAILABLE', 'QUARANTINE'] as const;
+export type StockBalanceStatus = (typeof STOCK_BALANCE_STATUSES)[number];
+
+export const ISSUE_REASONS = ['WORK_ORDER', 'PREVENTIVE', 'INTERNAL_USE', 'LOAN', 'OTHER'] as const;
+export const ADJUSTMENT_REASONS = ['COUNT_CORRECTION', 'FOUND', 'LOST', 'DAMAGED', 'DATA_ENTRY_ERROR', 'OTHER'] as const;
+export const SCRAP_REASONS = ['DAMAGED', 'EXPIRED', 'DEFECTIVE', 'OBSOLETE', 'OTHER'] as const;
+export const QUARANTINE_REASONS = ['SUSPECTED_DEFECT', 'AWAITING_INSPECTION', 'SUPPLIER_RETURN', 'RECALL', 'OTHER'] as const;
+
+/** Unités qui ne se fractionnent pas : quantité entière obligatoire. */
+export const COUNTABLE_UNITS: readonly string[] = ['PIECE', 'BOX', 'ROLL', 'KIT', 'PAIR', 'SET'];
+
 /** Devise par défaut : celle déjà utilisée par le module Services (dinar tunisien). */
 export const DEFAULT_CURRENCY = process.env.STOCK_CURRENCY || 'TND';
 

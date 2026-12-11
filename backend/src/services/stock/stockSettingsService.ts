@@ -5,6 +5,7 @@ import { prisma } from '../../config/prisma';
 import { conflict, notFound, unprocessable } from '../../utils/appError';
 import { formatBinLabel } from '../../types/stock.types';
 import { diffChanges, recordAudit } from './stockAuditService';
+import { quantityOnHand } from './stockMovementService';
 import type {
   CreateBinInput,
   CreateStockCategoryInput,
@@ -198,6 +199,10 @@ export async function updateWarehouse(id: number, input: UpdateWarehouseInput, u
   const before = await prisma.warehouse.findUnique({ where: { id } });
   if (!before) throw notFound('Magasin introuvable');
   await assertLocation(input.locationId);
+    if (input.isActive === false && before.isActive) {
+    const onHand = await quantityOnHand({ bin: { warehouseId: id } });
+    if (onHand > 0) throw conflict('Ce magasin contient encore du stock : transférez-le avant de le désactiver');
+  }
   return prisma.$transaction(async (tx) => {
     const warehouse = await tx.warehouse.update({ where: { id }, data: input, select: warehouseSelect });
     await recordAudit(tx, { entityType: 'WAREHOUSE', entityId: id, action: 'UPDATED', userId, changes: diffChanges(before, input) });
@@ -220,6 +225,8 @@ export async function updateBin(id: number, input: UpdateBinInput, userId: numbe
   const before = await prisma.stockBin.findUnique({ where: { id }, include: { warehouse: { select: { name: true } } } });
   if (!before) throw notFound('Emplacement introuvable');
   if (input.isActive === false) {
+        const onHand = await quantityOnHand({ binId: id });
+    if (onHand > 0) throw conflict('Cet emplacement contient encore du stock : transférez-le avant de le désactiver');
     const usedAsDefault = await prisma.stockItem.count({ where: { defaultBinId: id, archivedAt: null } });
     if (usedAsDefault > 0) {
       throw conflict(`Emplacement principal de ${usedAsDefault} article(s) : changez d’abord leur emplacement`);

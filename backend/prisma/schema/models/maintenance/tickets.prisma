@@ -70,6 +70,7 @@ model MaintenanceTicket {
   assignments  MaintenanceAssignment[]
   events       MaintenanceTicketEvent[]
   materials    MaintenanceInterventionMaterial[]
+  stockMovements StockMovement[]
   ticketAssets MaintenanceTicketAsset[]
 
   riskAssessment MaintenanceTicketRiskAssessment?

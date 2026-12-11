@@ -10,8 +10,20 @@ import { upload, verifyUploads } from '../config/multer';
 import { registry } from '../config/swagger';
 import { ah } from '../utils/asyncHandler';
 import * as stock from '../controllers/stockController';
-import { createItemSchema, createSupplierSchema, createWarehouseSchema } from '../validators/stockValidators';
-
+import {
+  adjustSchema,
+  createItemSchema,
+  createSupplierSchema,
+  createWarehouseSchema,
+  issueSchema,
+  quarantineSchema,
+  receiptSchema,
+  releaseSchema,
+  returnSchema,
+  reverseSchema,
+  scrapSchema,
+  transferSchema,
+} from '../validators/stockValidators';
 const router = Router();
 
 for (const param of ['id', 'supplierId', 'assetId', 'documentId', 'binId']) {
@@ -90,4 +102,33 @@ router.put('/bins/:binId', requireStock('MANAGE_SETTINGS'), ah(stock.updateBin))
 // Audit
 router.get('/audit', requireStock('VIEW_AUDIT'), ah(stock.audit));
 
+
+/* ===================== PR 2 : quantités et mouvements ===================== */
+
+doc('get', '/items/{id}/stock', 'Stock d’un article par emplacement, lot et état, avec alertes.');
+doc('get', '/items/{id}/lots', 'Lots et numéros de série connus d’un article.');
+doc('get', '/movements', 'Journal des mouvements (filtres : article, magasin, type, ticket, dates…).');
+doc('post', '/movements/receipt', 'Réception fournisseur (plusieurs lignes, une transaction).', receiptSchema);
+doc('post', '/movements/issue', 'Sortie de stock (ticket obligatoire pour une intervention).', issueSchema);
+doc('post', '/movements/return', 'Retour au magasin (bon état ou défectueux → quarantaine).', returnSchema);
+doc('post', '/movements/transfer', 'Transfert entre emplacements.', transferSchema);
+doc('post', '/movements/adjust', 'Ajustement à partir de la quantité comptée (motif obligatoire).', adjustSchema);
+doc('post', '/movements/quarantine', 'Mise en quarantaine.', quarantineSchema);
+doc('post', '/movements/release', 'Libération de quarantaine.', releaseSchema);
+doc('post', '/movements/scrap', 'Mise au rebut (motif obligatoire).', scrapSchema);
+doc('post', '/movements/{id}/reverse', 'Annuler un mouvement par un mouvement inverse.', reverseSchema);
+
+router.get('/items/:id/stock', requireStock('VIEW'), ah(stock.itemStock));
+router.get('/items/:id/lots', requireStock('VIEW'), ah(stock.itemLots));
+router.get('/movements', requireStock('VIEW'), ah(stock.listMovements));
+router.post('/movements/receipt', requireStock('MOVE_STOCK'), ah(stock.receive));
+router.post('/movements/issue', requireStock('ISSUE_STOCK'), ah(stock.issue));
+router.post('/movements/return', requireStock('ISSUE_STOCK'), ah(stock.returnToStock));
+router.post('/movements/transfer', requireStock('MOVE_STOCK'), ah(stock.transfer));
+router.post('/movements/quarantine', requireStock('MOVE_STOCK'), ah(stock.quarantine));
+router.post('/movements/release', requireStock('MOVE_STOCK'), ah(stock.release));
+router.post('/movements/adjust', requireStock('ADJUST_STOCK'), ah(stock.adjust));
+router.post('/movements/scrap', requireStock('ADJUST_STOCK'), ah(stock.scrap));
+router.post('/movements/:id/reverse', requireStock('ADJUST_STOCK'), ah(stock.reverseMovement));
+router.get('/movements/:id', requireStock('VIEW'), ah(stock.getMovement));
 export default router;

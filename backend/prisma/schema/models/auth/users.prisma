@@ -49,6 +49,7 @@ model User {
   stockItemAssetsVerified StockItemAsset[]    @relation("StockItemAssetVerifiedBy")
   stockDocumentsUploaded  StockItemDocument[] @relation("StockItemDocumentUploadedBy")
   stockAuditEvents        StockAuditEvent[]   @relation("StockAuditEventUser")
+  stockMovements          StockMovement[]     @relation("StockMovementUser")
 
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([roleId])
