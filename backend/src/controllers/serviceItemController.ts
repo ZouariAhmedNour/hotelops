@@ -21,6 +21,7 @@ import { unprocessable } from '../utils/appError';
 import fs from 'fs';
 import { uploadDir } from '../config/env';
 import z from 'zod';
+import { removeStoredFile, storedFilePath } from '../utils/storedFiles';
 
 /* Articles ---------------------------------------------------------- */
 
@@ -128,10 +129,10 @@ export async function addPhoto(req: AuthRequest, res: Response): Promise<void> {
   if (!req.file) throw unprocessable('Aucun fichier reçu');
   // Photo de prestation : images uniquement (pas de PDF ni de vidéo).
   if (!req.file.mimetype.startsWith('image/')) {
-    await fs.promises.unlink(req.file.path).catch(() => undefined);
+await removeStoredFile(req.file.path);
     throw unprocessable('Seules les images (JPEG, PNG, WebP, HEIC) sont acceptées');
   }
-  const url = `/${uploadDir}/${req.file.filename}`;
+  const url = storedFilePath(req.file);
   const item = await serviceItemService.addPhoto(parseId(req.params.id), url);
   success(res, item, 'Photo ajoutée', 201);
 }

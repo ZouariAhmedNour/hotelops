@@ -7,7 +7,7 @@ import { upload, verifyUploads } from "../config/multer";
 import { registry } from "../config/swagger";
 import { publicWriteLimiter } from "../middleware/security";
 import { safeText } from "../validators/common";
-
+import { removeStoredFile } from '../utils/storedFiles';
 const router = Router();
 
 const parseAssetIds = (value: unknown) => {
@@ -76,8 +76,7 @@ const validate =
     if (!result.success) {
       // Body refuse : on ne garde pas sur le disque les fichiers deja recus.
       const files = Array.isArray(req.files) ? req.files : [];
-      for (const file of files) fs.promises.unlink(file.path).catch(() => undefined);
-
+for (const file of files) void removeStoredFile(file.path);
       return res.status(400).json({
         success: false,
         message: "Données invalides",

@@ -18,7 +18,7 @@ import type {
   UpdateItemInput,
   UpsertItemSupplierInput,
 } from '../../validators/stockValidators';
-
+import { removeStoredFile, storedFilePath } from '../../utils/storedFiles';
 const MAX_PHOTOS = 10;
 
 const binSelect = {
@@ -390,8 +390,7 @@ export async function removeCompatibleAsset(itemId: number, assetId: number, use
 /* ------------------------ Photos et documents ------------------------ */
 
 const removeUploadedFile = (filePath: string) => {
-  const fileName = path.basename(filePath);
-  fs.promises.unlink(path.join(__dirname, '../../../', uploadDir, fileName)).catch(() => undefined);
+  void removeStoredFile(filePath);
 };
 
 export async function addPhoto(itemId: number, url: string, userId: number | null) {
@@ -422,8 +421,7 @@ export async function removePhoto(itemId: number, url: string, userId: number | 
 
 export async function addDocument(
   itemId: number,
-  file: { filename: string; originalname: string; mimetype: string; size: number },
-  type: string,
+file: { filename: string; path: string; originalname: string; mimetype: string; size: number },  type: string,
   userId: number | null,
 ) {
   const item = await prisma.stockItem.findUnique({ where: { id: itemId }, select: { id: true } });
@@ -434,7 +432,7 @@ export async function addDocument(
         itemId,
         type,
         fileName: file.originalname.slice(0, 200),
-        filePath: `/${uploadDir}/${file.filename}`,
+        filePath: storedFilePath(file),
         mimeType: file.mimetype,
         fileSize: file.size,
         uploadedById: userId,

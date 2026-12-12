@@ -8,6 +8,7 @@ import {
   persistTicketRiskAssessment,
 } from "./safetyAssessmentService";
 import { validateAssetsForLocation } from "./assetService";
+import { storedFilePath } from "../utils/storedFiles";
 
 export type CreateTicketInput = {
   /** Facultatif : sans titre, l'agent IA en propose un. */
@@ -419,7 +420,7 @@ export const createTicket = async (
       await tx.maintenanceAttachment.createMany({
         data: files.map((file) => ({
           ticketId: ticket.id,
-          filePath: `/uploads/${file.filename}`,
+          filePath: storedFilePath(file),
           fileName: file.originalname,
           mimeType: file.mimetype,
           fileSize: file.size,
@@ -982,7 +983,7 @@ export const addAttachment = async (
       data: {
         ticketId,
         uploadedByUserId: userId,
-        filePath: `/uploads/${file.filename}`,
+        filePath: storedFilePath(file),
         fileName: file.originalname,
         mimeType: file.mimetype,
         fileSize: file.size,
