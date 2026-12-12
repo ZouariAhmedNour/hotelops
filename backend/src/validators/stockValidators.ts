@@ -215,7 +215,7 @@ export const documentMetaSchema = z.object({
 });
 
 export const auditQuerySchema = paginationQuery.extend({
-  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS']).optional(),
+  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS', 'TOOL_LOAN', 'TOOL_INSPECTION']).optional(),
   entityId: queryId.optional(),
 });
 
@@ -374,3 +374,47 @@ export type AddEquivalentInput = z.infer<typeof addEquivalentSchema>;
 
 export const assetCostsQuerySchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 export type AssetCostsQuery = z.infer<typeof assetCostsQuerySchema>;
+
+/* ===================== PR 4 : outillage ===================== */
+
+export const lendToolSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  quantity: moveQty,
+  borrowerId: dbId,
+  dueAt: isoDate,
+  ticketNumber: ticketNumber.optional().nullable(),
+  notes: optionalText(1000),
+});
+export type LendToolInput = z.infer<typeof lendToolSchema>;
+
+export const returnToolSchema = z.object({
+  binId: dbId,
+  condition: z.enum(['GOOD', 'DAMAGED']),
+  notes: optionalText(1000),
+});
+export type ReturnToolInput = z.infer<typeof returnToolSchema>;
+
+export const lostToolSchema = z.object({ notes: safeText(3, 1000) });
+export const extendLoanSchema = z.object({ dueAt: isoDate });
+
+export const listLoansQuerySchema = paginationQuery.extend({
+  status: z.enum(['OUT', 'OVERDUE', 'RETURNED', 'LOST']).optional(),
+  itemId: queryId.optional(),
+  borrowerId: queryId.optional(),
+  mine: boolFlag.optional(),
+});
+export type ListLoansQuery = z.infer<typeof listLoansQuerySchema>;
+
+export const createInspectionSchema = z.object({
+  lotId: dbId.optional().nullable(),
+  type: z.enum(['CALIBRATION', 'INSPECTION', 'SAFETY_CHECK', 'MAINTENANCE']),
+  performedAt: isoDate,
+  result: z.enum(['PASS', 'FAIL']),
+  nextDueAt: isoDate.optional().nullable(),
+  provider: optionalText(120),
+  certificateRef: optionalText(80),
+  notes: optionalText(1000),
+});
+export type CreateInspectionInput = z.infer<typeof createInspectionSchema>;

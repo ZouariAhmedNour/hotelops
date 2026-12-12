@@ -597,6 +597,9 @@ export async function reverse(movementId: number, notes: string, userId: number 
     });
     if (!original) throw notFound('Mouvement introuvable');
     if (original.type === 'REVERSAL') throw unprocessable('Une annulation ne s’annule pas : enregistrez un nouveau mouvement');
+    if (original.type === 'LOAN' || original.type === 'LOAN_RETURN') {
+      throw unprocessable('Un prêt d’outil se corrige depuis la page Outillage (retour ou perte)');
+    }
     if (original.reversedBy) throw conflict('Ce mouvement a déjà été annulé');
     await lockItem(tx, original.itemId);
     await loadItem(tx, original.itemId);
@@ -834,4 +837,22 @@ export async function quantityOnHand(where: Prisma.StockBalanceWhereInput): Prom
 }
 
 /* Utilitaires partagés avec le service des ordres de travail (PR 3) */
-export { binSelect, movementSelect, presentMovement, run, loadItem, checkQuantity, isExpired, dec, freeQuantity, lockItem };
+export {
+  binSelect,
+  movementSelect,
+  presentMovement,
+  run,
+  loadItem,
+  checkQuantity,
+  isExpired,
+  dec,
+  freeQuantity,
+  lockItem,
+  loadBin,
+  resolveLot,
+  resolveTicket,
+  addToBucket,
+  removeFromBucket,
+  todayUtc,
+  fmt,
+};

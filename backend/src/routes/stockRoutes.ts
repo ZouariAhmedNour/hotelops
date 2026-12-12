@@ -155,4 +155,28 @@ router.post('/items/:id/equivalents', requireStock('MANAGE_ITEMS'), ah(stock.add
 router.delete('/items/:id/equivalents/:equivalentId', requireStock('MANAGE_ITEMS'), ah(stock.removeEquivalent));
 router.get('/reports/asset-costs', requireStock('VIEW_COSTS'), ah(stock.assetCosts));
 
+/* ===================== PR 4 : outillage ===================== */
+
+doc('get', '/tools', 'Outils : disponible, en prêt, retards, état du contrôle.');
+doc('get', '/tools/inspections/due', 'Contrôles échus, bientôt dus ou non conformes.');
+doc('get', '/tools/borrowers', 'Techniciens à qui l’on peut prêter un outil.');
+doc('get', '/tool-loans', 'Prêts d’outils (filtres : OUT, OVERDUE, RETURNED, LOST, mine).');
+doc('post', '/tool-loans', 'Prêter un outil (un technicien n’emprunte que pour lui-même).');
+doc('post', '/tool-loans/{id}/return', 'Rendre un outil (abîmé → quarantaine).');
+doc('post', '/tool-loans/{id}/lost', 'Déclarer un outil perdu (motif obligatoire).');
+doc('post', '/tool-loans/{id}/extend', 'Prolonger un prêt.');
+doc('get', '/items/{id}/inspections', 'Historique des contrôles d’un outil.');
+doc('post', '/items/{id}/inspections', 'Enregistrer un contrôle ou un étalonnage.');
+
+router.get('/tools', requireStock('VIEW'), ah(stock.listTools));
+router.get('/tools/inspections/due', requireStock('VIEW'), ah(stock.dueInspections));
+router.get('/tools/borrowers', requireStock('ISSUE_STOCK'), ah(stock.listBorrowers));
+router.get('/tool-loans', requireStock('VIEW'), ah(stock.listLoans));
+router.post('/tool-loans', requireStock('ISSUE_STOCK'), ah(stock.lendTool));
+router.post('/tool-loans/:id/return', requireStock('ISSUE_STOCK'), ah(stock.returnTool));
+router.post('/tool-loans/:id/lost', requireStock('ADJUST_STOCK'), ah(stock.declareToolLost));
+router.post('/tool-loans/:id/extend', requireStock('MOVE_STOCK'), ah(stock.extendLoan));
+router.get('/items/:id/inspections', requireStock('VIEW'), ah(stock.listInspections));
+router.post('/items/:id/inspections', requireStock('MANAGE_ITEMS'), ah(stock.createInspection));
+
 export default router;

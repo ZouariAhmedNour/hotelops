@@ -283,6 +283,8 @@ export async function archiveItem(id: number, userId: number | null) {
   if (onHand > 0) {
     throw conflict(`Il reste ${onHand.toLocaleString('fr-FR')} en stock : sortez, transférez ou rebutez ce stock avant d’archiver`);
   }
+  const loansOut = await prisma.stockToolLoan.count({ where: { itemId: id, status: 'OUT' } });
+  if (loansOut > 0) throw conflict(`${loansOut} prêt(s) d’outil en cours : récupérez l’outil avant d’archiver`);
   await prisma.$transaction(async (tx) => {
     await tx.stockItem.update({
       where: { id },

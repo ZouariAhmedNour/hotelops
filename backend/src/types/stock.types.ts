@@ -63,6 +63,8 @@ export const STOCK_MOVEMENT_TYPES = [
   'RELEASE', // libération de quarantaine
   'SCRAP', // rebut
   'REVERSAL', // annulation d'un mouvement
+  'LOAN', // prêt d'outil
+  'LOAN_RETURN', // retour d'un prêt d'outil
 ] as const;
 export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
 
@@ -81,6 +83,11 @@ export const COUNTABLE_UNITS: readonly string[] = ['PIECE', 'BOX', 'ROLL', 'KIT'
 
 export const RESERVATION_STATUSES = ['OPEN', 'PARTIAL', 'FULFILLED', 'CANCELLED', 'CLOSED'] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
+/* ------------------------- PR 4 : outillage ------------------------- */
+
+/** Types d'articles qui se prêtent (et se contrôlent périodiquement). */
+export const TOOL_ITEM_TYPES: readonly string[] = ['TOOL', 'REUSABLE_EQUIPMENT'];
 
 /** Devise par défaut : celle déjà utilisée par le module Services (dinar tunisien). */
 export const DEFAULT_CURRENCY = process.env.STOCK_CURRENCY || 'TND';

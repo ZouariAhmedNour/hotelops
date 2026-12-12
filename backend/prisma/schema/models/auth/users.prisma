@@ -54,6 +54,10 @@ model User {
   stockReservationsRequested StockReservation[]    @relation("StockReservationRequestedBy")
   stockReservationsClosed    StockReservation[]    @relation("StockReservationClosedBy")
   stockEquivalentsValidated  StockItemEquivalent[] @relation("StockEquivalentValidatedBy")
+  toolLoansBorrowed          StockToolLoan[]       @relation("StockToolLoanBorrower")
+  toolLoansLent              StockToolLoan[]       @relation("StockToolLoanLentBy")
+  toolLoansReceived          StockToolLoan[]       @relation("StockToolLoanReceivedBy")
+  toolInspections            StockToolInspection[] @relation("StockToolInspectionBy")
 
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([roleId])

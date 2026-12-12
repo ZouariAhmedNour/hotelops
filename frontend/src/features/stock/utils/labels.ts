@@ -71,6 +71,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CLOSED: "Clôture",
   EQUIVALENT_ADDED: "Équivalence ajoutée",
   EQUIVALENT_REMOVED: "Équivalence retirée",
+  LOST: "Outil perdu",
+  EXTENDED: "Prêt prolongé",
+  INSPECTION_PASSED: "Contrôle conforme",
+  INSPECTION_FAILED: "Contrôle non conforme",
 };
 
 export const formatQty = (value: Decimal, unit?: string): string => {
@@ -111,6 +115,8 @@ export const MOVEMENT_TYPE_META: Record<string, { label: string; className: stri
   RELEASE: { label: "Libération", className: "bg-lime-100 text-lime-800" },
   SCRAP: { label: "Rebut", className: "bg-red-100 text-red-700" },
   REVERSAL: { label: "Annulation", className: "bg-slate-200 text-slate-700" },
+  LOAN: { label: "Prêt d’outil", className: "bg-violet-100 text-violet-800" },
+  LOAN_RETURN: { label: "Retour de prêt", className: "bg-violet-100 text-violet-800" },
 };
 
 export const BALANCE_STATUS_LABELS: Record<string, string> = {
@@ -165,3 +171,39 @@ export const RESERVATION_STATUS_META: Record<string, { label: string; className:
   CANCELLED: { label: "Annulée", className: "bg-slate-200 text-slate-600" },
   CLOSED: { label: "Clôturée", className: "bg-slate-200 text-slate-700" },
 };
+
+/* ===================== PR 4 : outillage ===================== */
+
+export const TOOL_TYPES: readonly string[] = ["TOOL", "REUSABLE_EQUIPMENT"];
+
+export const INSPECTION_TYPE_LABELS: Record<string, string> = {
+  CALIBRATION: "Étalonnage",
+  INSPECTION: "Contrôle périodique",
+  SAFETY_CHECK: "Vérification de sécurité",
+  MAINTENANCE: "Entretien",
+};
+
+export const INSPECTION_STATE_META: Record<string, { label: string; className: string }> = {
+  OK: { label: "À jour", className: "bg-emerald-100 text-emerald-800" },
+  DUE_SOON: { label: "Bientôt dû", className: "bg-amber-100 text-amber-800" },
+  OVERDUE: { label: "Échu", className: "bg-red-100 text-red-700" },
+  FAIL: { label: "Non conforme", className: "bg-red-600 text-white" },
+  NONE: { label: "Aucun contrôle", className: "bg-slate-100 text-slate-500" },
+};
+
+export const LOAN_STATUS_META: Record<string, { label: string; className: string }> = {
+  OUT: { label: "En prêt", className: "bg-sky-100 text-sky-800" },
+  RETURNED: { label: "Rendu", className: "bg-emerald-100 text-emerald-800" },
+  LOST: { label: "Perdu", className: "bg-red-100 text-red-700" },
+};
+
+/** Date du jour + n jours, au format AAAA-MM-JJ (champs <input type="date">). */
+export const isoDay = (offsetDays = 0): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+
+export const frDay = (iso: string | null | undefined): string =>
+  iso ? new Date(iso).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "—";

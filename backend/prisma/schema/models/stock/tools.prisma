@@ -1,0 +1,70 @@
+// =====================================================================
+// Magasin de maintenance — PR 4 : outillage.
+// Prêts d'outils aux techniciens et contrôles / étalonnages périodiques.
+// =====================================================================
+
+/// Prêt d'un outil (ou d'un équipement réutilisable) à un technicien.
+model StockToolLoan {
+  id              Int       @id @default(autoincrement())
+  itemId          Int
+  /// Unité précise (n° de série) pour un outil sérialisé
+  lotId           Int?
+  quantity        Decimal   @db.Decimal(12, 3)
+  fromBinId       Int
+  borrowerId      Int
+  lentById        Int?
+  ticketId        Int?
+  /// OUT (en prêt), RETURNED (rendu), LOST (perdu)
+  status          String    @default("OUT")
+  loanedAt        DateTime  @default(now())
+  dueAt           DateTime  @db.Date
+  returnedAt      DateTime?
+  /// GOOD ou DAMAGED (rendu abîmé → quarantaine)
+  returnCondition String?
+  returnBinId     Int?
+  receivedById    Int?
+  notes           String?
+  returnNotes     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  item       StockItem          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  lot        StockLot?          @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  fromBin    StockBin           @relation("StockToolLoanFromBin", fields: [fromBinId], references: [id], onDelete: Restrict)
+  returnBin  StockBin?          @relation("StockToolLoanReturnBin", fields: [returnBinId], references: [id], onDelete: Restrict)
+  borrower   User               @relation("StockToolLoanBorrower", fields: [borrowerId], references: [id], onDelete: Restrict)
+  lentBy     User?              @relation("StockToolLoanLentBy", fields: [lentById], references: [id], onDelete: SetNull)
+  receivedBy User?              @relation("StockToolLoanReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+  ticket     MaintenanceTicket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  movements  StockMovement[]
+
+  @@index([status, dueAt])
+  @@index([borrowerId, status])
+  @@index([itemId, status])
+  @@index([lotId])
+}
+
+/// Contrôle périodique ou étalonnage d'un outil (par n° de série si sérialisé).
+model StockToolInspection {
+  id             Int       @id @default(autoincrement())
+  itemId         Int
+  lotId          Int?
+  /// CALIBRATION, INSPECTION, SAFETY_CHECK, MAINTENANCE
+  type           String    @default("CALIBRATION")
+  performedAt    DateTime  @db.Date
+  /// PASS (conforme) ou FAIL (non conforme → outil bloqué)
+  result         String
+  nextDueAt      DateTime? @db.Date
+  provider       String?
+  certificateRef String?
+  notes          String?
+  performedById  Int?
+  createdAt      DateTime  @default(now())
+
+  item        StockItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  lot         StockLot? @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  performedBy User?     @relation("StockToolInspectionBy", fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([itemId, lotId, performedAt])
+  @@index([nextDueAt])
+}

@@ -111,6 +111,11 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
       {
+        label: "Outillage",
+        path: ROUTES.STOCK_TOOLS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
         label: "Pièces par ticket",
         path: ROUTES.STOCK_WORK_ORDERS,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],

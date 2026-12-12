@@ -86,6 +86,9 @@ model StockBin {
   movementsFrom   StockMovement[] @relation("StockMovementFromBin")
   movementsTo     StockMovement[] @relation("StockMovementToBin")
 
+  toolLoansFrom   StockToolLoan[] @relation("StockToolLoanFromBin")
+  toolLoansReturn StockToolLoan[] @relation("StockToolLoanReturnBin")
+
   @@unique([warehouseId, code])
   @@index([warehouseId, isActive])
 }
@@ -145,6 +148,9 @@ model StockItem {
   reservations     StockReservation[]
   equivalents      StockItemEquivalent[] @relation("StockEquivalentFrom")
   equivalentOf     StockItemEquivalent[] @relation("StockEquivalentTo")
+
+  toolLoans        StockToolLoan[]
+  toolInspections  StockToolInspection[]
 
   @@index([categoryId])
   @@index([type, status])

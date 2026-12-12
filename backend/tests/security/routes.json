@@ -196,5 +196,15 @@
 ["GET", "/api/stock/items/:id/equivalents", "staff"],
 ["POST", "/api/stock/items/:id/equivalents", "staff"],
 ["DELETE", "/api/stock/items/:id/equivalents/:equivalentId", "staff"],
-["GET", "/api/stock/reports/asset-costs", "staff"]
+["GET", "/api/stock/reports/asset-costs", "staff"],
+["GET", "/api/stock/tools", "staff"],
+["GET", "/api/stock/tools/inspections/due", "staff"],
+["GET", "/api/stock/tools/borrowers", "staff"],
+["GET", "/api/stock/tool-loans", "staff"],
+["POST", "/api/stock/tool-loans", "staff"],
+["POST", "/api/stock/tool-loans/:id/return", "staff"],
+["POST", "/api/stock/tool-loans/:id/lost", "staff"],
+["POST", "/api/stock/tool-loans/:id/extend", "staff"],
+["GET", "/api/stock/items/:id/inspections", "staff"],
+["POST", "/api/stock/items/:id/inspections", "staff"]
 ]

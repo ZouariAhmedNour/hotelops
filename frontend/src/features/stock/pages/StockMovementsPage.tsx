@@ -135,7 +135,7 @@ const StockMovementsPage = () => {
                 <div className="flex shrink-0 items-center gap-4 md:flex-col md:items-end md:gap-1">
                   <MovementQuantity movement={movement} />
                   {can("VIEW_COSTS") && movement.unitCost != null && <span className="text-xs text-slate-400">{formatPrice(movement.unitCost)} / u.</span>}
-                  {canReverse && movement.type !== "REVERSAL" && !movement.reversedBy && (
+                  {canReverse && !["REVERSAL", "LOAN", "LOAN_RETURN"].includes(movement.type) && !movement.reversedBy && (
                     <button type="button" className="text-xs font-semibold text-slate-500 hover:text-red-700 hover:underline" onClick={() => setReversing(movement)}>
                       Annuler
                     </button>

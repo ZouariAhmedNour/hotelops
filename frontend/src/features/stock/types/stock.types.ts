@@ -356,3 +356,70 @@ export interface PickedItem {
   name: string;
   unit: string;
 }
+
+/* ===================== PR 4 : outillage ===================== */
+
+export type InspectionState = "OK" | "DUE_SOON" | "OVERDUE" | "FAIL" | "NONE";
+
+export interface ToolLoan {
+  id: number;
+  quantity: Decimal;
+  status: "OUT" | "RETURNED" | "LOST";
+  loanedAt: string;
+  dueAt: string;
+  returnedAt: string | null;
+  returnCondition: string | null;
+  notes: string | null;
+  returnNotes: string | null;
+  item: { id: number; sku: string; name: string; unit: string; type: string };
+  lot: { id: number; lotNumber: string | null; serialNumber: string | null } | null;
+  fromBin: { id: number };
+  fromBinLabel: string | null;
+  returnBinLabel: string | null;
+  borrower: PersonRef | null;
+  lentBy: PersonRef | null;
+  receivedBy: PersonRef | null;
+  ticket: { id: number; ticketNumber: string; title: string } | null;
+  isOverdue: boolean;
+  daysLate: number;
+}
+
+export interface ToolOverview {
+  item: { id: number; sku: string; name: string; unit: string; type: string; isSerialized: boolean; criticality: string };
+  available: number;
+  quarantine: number;
+  onLoan: number;
+  overdueLoans: number;
+  inspection: { state: InspectionState; nextDueAt: string | null };
+}
+
+export interface ToolInspection {
+  id: number;
+  itemId: number;
+  lotId: number | null;
+  type: string;
+  result: "PASS" | "FAIL";
+  performedAt: string;
+  nextDueAt: string | null;
+  provider: string | null;
+  certificateRef: string | null;
+  notes: string | null;
+  createdAt: string;
+  lot: { id: number; lotNumber: string | null; serialNumber: string | null } | null;
+  performedBy: PersonRef | null;
+  state: InspectionState;
+  item?: { id: number; sku: string; name: string } | null;
+}
+
+export interface Borrower extends PersonRef {
+  role: { code: string };
+}
+
+/** Outil choisi dans un formulaire de prêt. */
+export interface ToolChoice {
+  id: number;
+  sku: string;
+  name: string;
+  unit: string;
+  isSerialized: boolean;
+}
