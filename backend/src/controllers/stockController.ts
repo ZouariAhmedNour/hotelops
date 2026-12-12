@@ -13,6 +13,8 @@ import * as movementService from '../services/stock/stockMovementService';
 import * as workOrderService from '../services/stock/stockWorkOrderService';
 import * as toolService from '../services/stock/stockToolService';
 import * as purchaseService from '../services/stock/stockPurchaseService';
+import * as countService from '../services/stock/stockCountService';
+import * as reportService from '../services/stock/stockReportService';
 import {
   addCompatibleAssetSchema,
   auditQuerySchema,
@@ -65,6 +67,14 @@ import {
   receiveOrderSchema,
   requestsFromSuggestionsSchema,
   updatePurchaseOrderSchema,
+  addCountLineSchema,
+  cancelCountSchema,
+  countLinesQuerySchema,
+  countVersionSchema,
+  createCountSchema,
+  enterCountSchema,
+  listCountsQuerySchema,
+  reportQuerySchema,
 } from '../validators/stockValidators';
 import {
   DEFAULT_CURRENCY,
@@ -79,6 +89,7 @@ import {
   QUARANTINE_REASONS,
   SCRAP_REASONS,
   STOCK_MOVEMENT_TYPES,
+  STOCK_REPORT_TYPES,
 } from '../types/stock.types';
 import { parseBody, parseId, parseQuery } from '../utils/validate';
 import { currentUserId } from '../utils/requestUser';
@@ -545,4 +556,96 @@ export async function closePurchaseOrder(req: AuthRequest, res: Response): Promi
 export async function receivePurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
   const data = parseBody(receiveOrderSchema, req.body);
   success(res, await purchaseService.receiveOrder(parseId(req.params.id), data, currentUserId(req)), 'Réception enregistrée', 201);
+}
+
+/* ===================== PR 6 : inventaires ===================== */
+
+/** Les responsables voient toujours la quantité attendue ; les compteurs seulement si l'inventaire n'est pas « à l'aveugle ». */
+const countView = (req: AuthRequest) => ({
+  revealExpected: hasStockCapability(req.user?.roleCode, 'MANAGE_COUNTS'),
+  showCosts: hasStockCapability(req.user?.roleCode, 'VIEW_COSTS'),
+});
+
+export async function listCounts(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await countService.listCounts(parseQuery(listCountsQuerySchema, req.query)));
+}
+
+export async function createCount(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(createCountSchema, req.body);
+  success(res, await countService.createCount(data, currentUserId(req)), 'Inventaire lancé', 201);
+}
+
+export async function getCount(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await countService.getCount(parseId(req.params.id), countView(req)));
+}
+
+export async function listCountLines(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(countLinesQuerySchema, req.query);
+  success(res, await countService.listCountLines(parseId(req.params.id), query, countView(req)));
+}
+
+export async function enterCount(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(enterCountSchema, req.body);
+  success(res, await countService.enterCount(parseId(req.params.id), parseId(req.params.lineId), data, currentUserId(req)), 'Quantité enregistrée');
+}
+
+export async function addCountLine(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(addCountLineSchema, req.body);
+  success(res, await countService.addLine(parseId(req.params.id), data, currentUserId(req)), 'Ligne ajoutée', 201);
+}
+
+export async function submitCount(req: AuthRequest, res: Response): Promise<void> {
+  const { version } = parseBody(countVersionSchema, req.body);
+  const id = parseId(req.params.id);
+  await countService.submitCount(id, version, currentUserId(req));
+  success(res, await countService.getCount(id, countView(req)), 'Comptage terminé : écarts à valider');
+}
+
+export async function reopenCount(req: AuthRequest, res: Response): Promise<void> {
+  const { version } = parseBody(countVersionSchema, req.body);
+  const id = parseId(req.params.id);
+  await countService.reopenCount(id, version, currentUserId(req));
+  success(res, await countService.getCount(id, countView(req)), 'Inventaire renvoyé en comptage');
+}
+
+export async function postCount(req: AuthRequest, res: Response): Promise<void> {
+  const { version } = parseBody(countVersionSchema, req.body);
+  const id = parseId(req.params.id);
+  const result = await countService.postCount(id, version, currentUserId(req));
+  success(res, { ...result, count: await countService.getCount(id, countView(req)) }, 'Inventaire validé : stock corrigé');
+}
+
+export async function cancelCount(req: AuthRequest, res: Response): Promise<void> {
+  const { version, reason } = parseBody(cancelCountSchema, req.body);
+  const id = parseId(req.params.id);
+  await countService.cancelCount(id, version, reason, currentUserId(req));
+  success(res, await countService.getCount(id, countView(req)), 'Inventaire annulé');
+}
+
+/* ===================== PR 7 : tableau de bord et rapports ===================== */
+
+export async function stockDashboard(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await reportService.dashboard(hasStockCapability(req.user?.roleCode, 'VIEW_COSTS')));
+}
+
+export async function stockReport(req: AuthRequest, res: Response): Promise<void> {
+  const type = z.enum(STOCK_REPORT_TYPES).safeParse(req.params.type);
+  if (!type.success) throw unprocessable('Rapport inconnu');
+  const query = parseQuery(reportQuerySchema, req.query);
+  const showCosts = hasStockCapability(req.user?.roleCode, 'VIEW_COSTS');
+  switch (type.data) {
+    case 'valuation':
+      if (!showCosts) throw unprocessable('La valorisation est réservée aux rôles qui voient les coûts');
+      success(res, await reportService.valuation(query));
+      return;
+    case 'consumption':
+      success(res, await reportService.consumption(query, showCosts));
+      return;
+    case 'dormant':
+      success(res, await reportService.dormant(query, showCosts));
+      return;
+    case 'variances':
+      success(res, await reportService.variances(query, showCosts));
+      return;
+  }
 }

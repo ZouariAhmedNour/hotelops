@@ -1,0 +1,85 @@
+// =====================================================================
+// Magasin de maintenance — PR 6 : inventaires (comptages).
+// Un inventaire fige la liste des emplacements à compter ; les écarts ne
+// deviennent des ajustements de stock qu'après validation d'un responsable.
+// =====================================================================
+
+/// Campagne de comptage : un magasin entier, un emplacement, une catégorie ou les articles « à compter ».
+model StockCount {
+  id           Int       @id @default(autoincrement())
+  /// INV-AAAA-00001
+  number       String    @unique
+  title        String
+  /// OPEN (comptage en cours) | SUBMITTED (écarts à valider) | POSTED (validé) | CANCELLED
+  status       String    @default("OPEN")
+  warehouseId  Int
+  binId        Int?
+  categoryId   Int?
+  criticality  String?
+  /// Seulement les articles dont le dernier comptage est trop ancien (inventaire tournant)
+  onlyDue      Boolean   @default(false)
+  /// Comptage « à l'aveugle » : les compteurs ne voient pas la quantité attendue
+  isBlind      Boolean   @default(true)
+  notes        String?
+  createdById  Int?
+  submittedById Int?
+  submittedAt  DateTime?
+  postedById   Int?
+  postedAt     DateTime?
+  cancelledById Int?
+  cancelledAt  DateTime?
+  cancelReason String?
+  /// Verrou optimiste : incrémenté à chaque changement d'état
+  version      Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  warehouse   Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  bin         StockBin?      @relation(fields: [binId], references: [id], onDelete: SetNull)
+  category    StockCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy   User?          @relation("StockCountCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  submittedBy User?          @relation("StockCountSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  postedBy    User?          @relation("StockCountPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
+  cancelledBy User?          @relation("StockCountCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  lines       StockCountLine[]
+  movements   StockMovement[]
+
+  @@index([status, createdAt])
+  @@index([warehouseId, status])
+}
+
+/// Une ligne = un article × emplacement × lot × état à compter.
+model StockCountLine {
+  id            Int       @id @default(autoincrement())
+  countId       Int
+  /// « itemId:binId:lotId|0:état » — unique dans un inventaire
+  key           String
+  itemId        Int
+  binId         Int
+  lotId         Int?
+  status        String    @default("AVAILABLE")
+  /// Quantité théorique au lancement de l'inventaire
+  expectedQty   Decimal   @db.Decimal(12, 3)
+  countedQty    Decimal?  @db.Decimal(12, 3)
+  /// Stock système au moment de la saisie : l'écart est calculé par rapport à lui
+  systemQtyAtCount Decimal? @db.Decimal(12, 3)
+  countedById   Int?
+  countedAt     DateTime?
+  /// Ligne ajoutée pendant le comptage (article trouvé sur place)
+  isExtra       Boolean   @default(false)
+  notes         String?
+  /// Écart réellement appliqué à la validation (positif = trouvé, négatif = manquant)
+  postedDelta   Decimal?  @db.Decimal(12, 3)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  count     StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  item      StockItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  bin       StockBin   @relation(fields: [binId], references: [id], onDelete: Restrict)
+  lot       StockLot?  @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  countedBy User?      @relation("StockCountLineCountedBy", fields: [countedById], references: [id], onDelete: SetNull)
+
+  @@unique([countId, key])
+  @@index([countId, binId])
+  @@index([itemId])
+}

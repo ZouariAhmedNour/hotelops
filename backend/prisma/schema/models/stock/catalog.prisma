@@ -44,6 +44,7 @@ model StockCategory {
   parent   StockCategory?  @relation("StockCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children StockCategory[] @relation("StockCategoryTree")
   items    StockItem[]
+  counts   StockCount[]
 
   @@index([parentId])
 }
@@ -63,6 +64,7 @@ model Warehouse {
 
   location Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
   bins     StockBin[]
+  counts   StockCount[]
 
   @@index([isActive])
   @@index([locationId])
@@ -90,6 +92,8 @@ model StockBin {
 
   toolLoansFrom   StockToolLoan[] @relation("StockToolLoanFromBin")
   toolLoansReturn StockToolLoan[] @relation("StockToolLoanReturnBin")
+  counts          StockCount[]
+  countLines      StockCountLine[]
 
   @@unique([warehouseId, code])
   @@index([warehouseId, isActive])
@@ -128,6 +132,8 @@ model StockItem {
   unitCost          Decimal?  @db.Decimal(12, 2)
   currency          String    @default("TND")
   notes             String?
+  /// PR 6 : date du dernier inventaire validé (inventaire tournant)
+  lastCountedAt     DateTime?
   archivedAt        DateTime?
   createdById       Int?
   updatedById       Int?
@@ -155,6 +161,7 @@ model StockItem {
   toolInspections  StockToolInspection[]
   purchaseRequests   StockPurchaseRequest[]
   purchaseOrderLines StockPurchaseOrderLine[]
+  countLines         StockCountLine[]
 
   @@index([categoryId])
   @@index([type, status])

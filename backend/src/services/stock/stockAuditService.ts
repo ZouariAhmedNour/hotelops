@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { buildPageMeta } from '../../types/service.types';
 
-export type StockAuditEntity = 'ITEM' | 'SUPPLIER' | 'WAREHOUSE' | 'BIN' | 'CATEGORY' | 'RESERVATION' | 'TICKET_PARTS' | 'TOOL_LOAN' | 'TOOL_INSPECTION' | 'PURCHASE_REQUEST' | 'PURCHASE_ORDER';
+export type StockAuditEntity = 'ITEM' | 'SUPPLIER' | 'WAREHOUSE' | 'BIN' | 'CATEGORY' | 'RESERVATION' | 'TICKET_PARTS' | 'TOOL_LOAN' | 'TOOL_INSPECTION' | 'PURCHASE_REQUEST' | 'PURCHASE_ORDER' | 'COUNT';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 

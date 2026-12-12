@@ -25,6 +25,7 @@ model StockLot {
   movements StockMovement[]
   toolLoans       StockToolLoan[]
   toolInspections StockToolInspection[]
+  countLines      StockCountLine[]
 
   @@unique([itemId, lotNumber])
   @@unique([itemId, serialNumber])
@@ -88,6 +89,8 @@ model StockMovement {
   /// PR 5 : bon de commande réceptionné
   purchaseOrderId     Int?
   purchaseOrderLineId Int?
+  /// PR 6 : inventaire qui a provoqué l'ajustement
+  countId             Int?
   /// Mouvement annulé par celui-ci (une seule annulation possible)
   reversalOfId Int?     @unique
   createdAt    DateTime @default(now())
@@ -108,6 +111,7 @@ model StockMovement {
   loan        StockToolLoan?    @relation(fields: [loanId], references: [id], onDelete: SetNull)
   purchaseOrder     StockPurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   purchaseOrderLine StockPurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id], onDelete: SetNull)
+  count             StockCount?             @relation(fields: [countId], references: [id], onDelete: SetNull)
 
 
 
@@ -124,4 +128,5 @@ model StockMovement {
   @@index([loanId])
   @@index([purchaseOrderId])
   @@index([purchaseOrderLineId])
+  @@index([countId])
 }

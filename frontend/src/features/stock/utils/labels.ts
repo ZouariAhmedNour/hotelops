@@ -236,3 +236,37 @@ export const PURCHASE_REASON_LABELS: Record<string, string> = {
   WORK_ORDER: "Intervention",
   OTHER: "Autre besoin",
 };
+
+/* ===================== PR 6 : inventaires ===================== */
+
+export const COUNT_STATUS_META: Record<string, { label: string; className: string }> = {
+  OPEN: { label: "Comptage en cours", className: "bg-sky-100 text-sky-800" },
+  SUBMITTED: { label: "Écarts à valider", className: "bg-amber-100 text-amber-800" },
+  POSTED: { label: "Validé", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "Annulé", className: "bg-slate-200 text-slate-600" },
+};
+
+/* ===================== PR 7 : rapports ===================== */
+
+/**
+ * Export CSV lisible par Excel en français : séparateur « ; », virgule décimale,
+ * BOM UTF-8 pour les accents.
+ */
+export function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const cell = (value: string | number | null | undefined) => {
+    if (value === null || value === undefined) return "";
+    // Une cellule texte commençant par = + - @ serait interprétée comme une formule par Excel.
+    const text = typeof value === "number" ? String(value).replace(".", ",") : /^[=+\-@]/.test(value) ? `'${value}` : value;
+    return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const csv = [headers, ...rows].map((row) => row.map(cell).join(";")).join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

@@ -64,6 +64,11 @@ model User {
   purchaseOrdersApproved     StockPurchaseOrder[]   @relation("StockPurchaseOrderApprovedBy")
   purchaseOrdersSent         StockPurchaseOrder[]   @relation("StockPurchaseOrderSentBy")
   purchaseOrdersClosed       StockPurchaseOrder[]   @relation("StockPurchaseOrderClosedBy")
+  stockCountsCreated         StockCount[]           @relation("StockCountCreatedBy")
+  stockCountsSubmitted       StockCount[]           @relation("StockCountSubmittedBy")
+  stockCountsPosted          StockCount[]           @relation("StockCountPostedBy")
+  stockCountsCancelled       StockCount[]           @relation("StockCountCancelledBy")
+  stockCountLinesCounted     StockCountLine[]       @relation("StockCountLineCountedBy")
 
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([roleId])

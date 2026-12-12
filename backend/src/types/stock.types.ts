@@ -104,6 +104,21 @@ export const PURCHASE_ORDER_STATUSES = [
 /** Bons dont la marchandise est encore attendue. */
 export const OPEN_ORDER_STATUSES: readonly string[] = ['DRAFT', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
 
+/* ---------------- PR 6 : inventaires / PR 7 : pilotage ---------------- */
+
+export const COUNT_STATUSES = ['OPEN', 'SUBMITTED', 'POSTED', 'CANCELLED'] as const;
+export type CountStatus = (typeof COUNT_STATUSES)[number];
+
+/**
+ * Inventaire tournant : délai maximal entre deux comptages selon la criticité
+ * (les articles critiques sont comptés plus souvent).
+ */
+export const COUNT_FREQUENCY_DAYS: Record<string, number> = { CRITICAL: 30, IMPORTANT: 90, NORMAL: 180 };
+
+/** Rapports disponibles dans « Rapports magasin ». */
+export const STOCK_REPORT_TYPES = ['valuation', 'consumption', 'dormant', 'variances'] as const;
+export type StockReportType = (typeof STOCK_REPORT_TYPES)[number];
+
 /** Devise par défaut : celle déjà utilisée par le module Services (dinar tunisien). */
 export const DEFAULT_CURRENCY = process.env.STOCK_CURRENCY || 'TND';
 

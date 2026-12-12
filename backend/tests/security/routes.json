@@ -222,5 +222,17 @@
 ["POST", "/api/stock/purchase-orders/:id/send", "staff"],
 ["POST", "/api/stock/purchase-orders/:id/cancel", "staff"],
 ["POST", "/api/stock/purchase-orders/:id/close", "staff"],
-["POST", "/api/stock/purchase-orders/:id/receive", "staff"]
+["POST", "/api/stock/purchase-orders/:id/receive", "staff"],
+["GET", "/api/stock/counts", "staff"],
+["POST", "/api/stock/counts", "staff"],
+["GET", "/api/stock/counts/:id", "staff"],
+["GET", "/api/stock/counts/:id/lines", "staff"],
+["PUT", "/api/stock/counts/:id/lines/:lineId", "staff"],
+["POST", "/api/stock/counts/:id/lines", "staff"],
+["POST", "/api/stock/counts/:id/submit", "staff"],
+["POST", "/api/stock/counts/:id/reopen", "staff"],
+["POST", "/api/stock/counts/:id/post", "staff"],
+["POST", "/api/stock/counts/:id/cancel", "staff"],
+["GET", "/api/stock/dashboard", "staff"],
+["GET", "/api/stock/reports/:type", "staff"]
 ]

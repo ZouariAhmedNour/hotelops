@@ -14,6 +14,7 @@ import {
   SCRAP_REASONS,
   STOCK_BALANCE_STATUSES,
   STOCK_MOVEMENT_TYPES,
+  COUNT_STATUSES,
 } from '../types/stock.types';
 
 /* ------------------------------ Briques ------------------------------ */
@@ -215,7 +216,7 @@ export const documentMetaSchema = z.object({
 });
 
 export const auditQuerySchema = paginationQuery.extend({
-  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS', 'TOOL_LOAN', 'TOOL_INSPECTION', 'PURCHASE_REQUEST', 'PURCHASE_ORDER']).optional(),
+  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS', 'TOOL_LOAN', 'TOOL_INSPECTION', 'PURCHASE_REQUEST', 'PURCHASE_ORDER', 'COUNT']).optional(),
   entityId: queryId.optional(),
 });
 
@@ -524,3 +525,61 @@ export const listPurchaseOrdersQuerySchema = paginationQuery.extend({
   open: boolFlag.optional(),
 });
 export type ListPurchaseOrdersQuery = z.infer<typeof listPurchaseOrdersQuerySchema>;
+
+/* ===================== PR 6 : inventaires ===================== */
+
+const countQty = z.number().nonnegative().max(9_999_999).multipleOf(0.001);
+
+export const createCountSchema = z.object({
+  title: safeText(3, 120),
+  warehouseId: dbId,
+  binId: dbId.optional().nullable(),
+  categoryId: dbId.optional().nullable(),
+  criticality: z.enum(STOCK_CRITICALITIES).optional().nullable(),
+  onlyDue: z.boolean().default(false),
+  isBlind: z.boolean().default(true),
+  notes: optionalText(1000),
+});
+export type CreateCountInput = z.infer<typeof createCountSchema>;
+
+export const listCountsQuerySchema = paginationQuery.extend({
+  status: z.enum(COUNT_STATUSES).optional(),
+  warehouseId: queryId.optional(),
+});
+export type ListCountsQuery = z.infer<typeof listCountsQuerySchema>;
+
+export const countLinesQuerySchema = z.object({
+  binId: queryId.optional(),
+  search: z.string().trim().max(80).optional(),
+  pending: boolFlag.optional(),
+});
+export type CountLinesQuery = z.infer<typeof countLinesQuerySchema>;
+
+export const enterCountSchema = z.object({
+  countedQty: countQty,
+  notes: optionalText(500),
+});
+export type EnterCountInput = z.infer<typeof enterCountSchema>;
+
+export const addCountLineSchema = z.object({
+  itemId: dbId,
+  binId: dbId,
+  lotId: dbId.optional().nullable(),
+  countedQty: countQty,
+  notes: optionalText(500),
+});
+export type AddCountLineInput = z.infer<typeof addCountLineSchema>;
+
+export const countVersionSchema = z.object({ version: z.number().int().min(0) });
+export const cancelCountSchema = z.object({ version: z.number().int().min(0), reason: safeText(3, 500) });
+
+/* ===================== PR 7 : tableau de bord et rapports ===================== */
+
+export const reportQuerySchema = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  warehouseId: queryId.optional(),
+  categoryId: queryId.optional(),
+  days: z.coerce.number().int().min(7).max(3650).optional(),
+});
+export type ReportQuery = z.infer<typeof reportQuerySchema>;

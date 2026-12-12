@@ -1,8 +1,9 @@
+import { Menu } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../config/routes";
 import { useAuth } from "../../../features/auth/contexts/useAuth";
 
-const Header = () => {
+const Header = ({ onMenu }: { onMenu?: () => void }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -12,8 +13,11 @@ const Header = () => {
   };
 
   return (
-    <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-6">
-      <div>
+    <header className="flex h-[72px] items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
+      <button type="button" onClick={onMenu} aria-label="Ouvrir le menu" className="rounded-xl p-2 text-[#13234b] hover:bg-slate-100 lg:hidden">
+        <Menu size={24} />
+      </button>
+      <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">
           Tableau de bord
         </p>

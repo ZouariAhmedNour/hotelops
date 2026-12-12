@@ -28,6 +28,12 @@ import type {
   PurchaseReceiptLinePayload,
   PurchaseRequest,
   PurchaseSuggestion,
+  StockCount,
+  StockCountDetail,
+  StockCountLine,
+  StockDashboard,
+  StockReportResult,
+  StockReportType,
 } from "../types/stock.types";
 
 const BASE = "/stock";
@@ -258,6 +264,38 @@ export const stockApi = {
     data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/${id}/close`, { reason })),
   receivePurchaseOrder: (id: number, payload: { reference?: string | null; notes?: string | null; lines: PurchaseReceiptLinePayload[] }) =>
     data<{ batchId: string; order: PurchaseOrderDetail }>(apiClient.post(`${BASE}/purchase-orders/${id}/receive`, payload)),
+
+  /* Inventaires */
+  listCounts: (filters: { status?: string; warehouseId?: number; page?: number; limit?: number }) =>
+    data<Paginated<StockCount>>(apiClient.get(`${BASE}/counts`, { params: clean(filters) })),
+  createCount: (payload: {
+    title: string;
+    warehouseId: number;
+    binId?: number | null;
+    categoryId?: number | null;
+    criticality?: string | null;
+    onlyDue?: boolean;
+    isBlind?: boolean;
+    notes?: string | null;
+  }) => data<StockCountDetail>(apiClient.post(`${BASE}/counts`, payload)),
+  getCount: (id: number) => data<StockCountDetail>(apiClient.get(`${BASE}/counts/${id}`)),
+  countLines: (id: number, filters: { binId?: number; search?: string; pending?: boolean } = {}) =>
+    data<StockCountLine[]>(apiClient.get(`${BASE}/counts/${id}/lines`, { params: clean(filters) })),
+  enterCount: (id: number, lineId: number, countedQty: number, notes?: string | null) =>
+    data<{ lineId: number; countedQty: number }>(apiClient.put(`${BASE}/counts/${id}/lines/${lineId}`, { countedQty, ...(notes ? { notes } : {}) })),
+  addCountLine: (id: number, payload: { itemId: number; binId: number; lotId?: number | null; countedQty: number; notes?: string | null }) =>
+    data<{ lineId: number }>(apiClient.post(`${BASE}/counts/${id}/lines`, payload)),
+  submitCount: (id: number, version: number) => data<StockCountDetail>(apiClient.post(`${BASE}/counts/${id}/submit`, { version })),
+  reopenCount: (id: number, version: number) => data<StockCountDetail>(apiClient.post(`${BASE}/counts/${id}/reopen`, { version })),
+  postCount: (id: number, version: number) =>
+    data<{ adjustments: number; lines: number; count: StockCountDetail }>(apiClient.post(`${BASE}/counts/${id}/post`, { version })),
+  cancelCount: (id: number, version: number, reason: string) =>
+    data<StockCountDetail>(apiClient.post(`${BASE}/counts/${id}/cancel`, { version, reason })),
+
+  /* Tableau de bord et rapports */
+  dashboard: () => data<StockDashboard>(apiClient.get(`${BASE}/dashboard`)),
+  report: (type: StockReportType, filters: { from?: string; to?: string; warehouseId?: number; categoryId?: number; days?: number }) =>
+    data<StockReportResult>(apiClient.get(`${BASE}/reports/${type}`, { params: clean(filters) })),
 
   audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
     data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),
