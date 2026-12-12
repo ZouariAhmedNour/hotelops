@@ -89,6 +89,21 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 /** Types d'articles qui se prêtent (et se contrôlent périodiquement). */
 export const TOOL_ITEM_TYPES: readonly string[] = ['TOOL', 'REUSABLE_EQUIPMENT'];
 
+/* --------------------- PR 5 : réapprovisionnement --------------------- */
+
+export const PURCHASE_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'ORDERED', 'CANCELLED'] as const;
+export const PURCHASE_ORDER_STATUSES = [
+  'DRAFT', // brouillon, modifiable
+  'APPROVED', // validé par un responsable
+  'SENT', // transmis au fournisseur (action manuelle)
+  'PARTIALLY_RECEIVED',
+  'RECEIVED',
+  'CLOSED', // soldé avec un reliquat abandonné
+  'CANCELLED',
+] as const;
+/** Bons dont la marchandise est encore attendue. */
+export const OPEN_ORDER_STATUSES: readonly string[] = ['DRAFT', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
+
 /** Devise par défaut : celle déjà utilisée par le module Services (dinar tunisien). */
 export const DEFAULT_CURRENCY = process.env.STOCK_CURRENCY || 'TND';
 

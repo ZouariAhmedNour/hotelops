@@ -12,6 +12,7 @@ import { listAudit } from '../services/stock/stockAuditService';
 import * as movementService from '../services/stock/stockMovementService';
 import * as workOrderService from '../services/stock/stockWorkOrderService';
 import * as toolService from '../services/stock/stockToolService';
+import * as purchaseService from '../services/stock/stockPurchaseService';
 import {
   addCompatibleAssetSchema,
   auditQuerySchema,
@@ -51,6 +52,19 @@ import {
   listLoansQuerySchema,
   lostToolSchema,
   returnToolSchema,
+  approveOrderSchema,
+  cancelRequestSchema,
+  closeOrderSchema,
+  createPurchaseOrderSchema,
+  createPurchaseRequestSchema,
+  decideRequestSchema,
+  listPurchaseOrdersQuerySchema,
+  listPurchaseRequestsQuerySchema,
+  markSentSchema,
+  orderFromRequestsSchema,
+  receiveOrderSchema,
+  requestsFromSuggestionsSchema,
+  updatePurchaseOrderSchema,
 } from '../validators/stockValidators';
 import {
   DEFAULT_CURRENCY,
@@ -98,6 +112,7 @@ function stripCosts<T>(req: AuthRequest, payload: T): T {
 export async function meta(req: AuthRequest, res: Response): Promise<void> {
   success(res, {
     capabilities: stockCapabilitiesFor(req.user?.roleCode),
+    userId: currentUserId(req),
     currency: DEFAULT_CURRENCY,
     itemTypes: STOCK_ITEM_TYPES,
     units: STOCK_UNITS,
@@ -449,4 +464,85 @@ export async function listInspections(req: AuthRequest, res: Response): Promise<
 export async function createInspection(req: AuthRequest, res: Response): Promise<void> {
   const data = parseBody(createInspectionSchema, req.body);
   success(res, await toolService.createInspection(parseId(req.params.id), data, currentUserId(req)), 'Contrôle enregistré', 201);
+}
+
+/* ===================== PR 5 : réapprovisionnement et achats ===================== */
+
+export async function purchaseSuggestions(_req: AuthRequest, res: Response): Promise<void> {
+  success(res, await purchaseService.listSuggestions());
+}
+
+export async function listPurchaseRequests(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(listPurchaseRequestsQuerySchema, req.query);
+  success(res, await purchaseService.listRequests(query, currentUserId(req)));
+}
+
+export async function createPurchaseRequest(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(createPurchaseRequestSchema, req.body);
+  success(res, await purchaseService.createRequest(data, currentUserId(req)), 'Demande d’achat créée', 201);
+}
+
+export async function requestsFromSuggestions(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(requestsFromSuggestionsSchema, req.body);
+  success(res, await purchaseService.createRequestsFromSuggestions(data, currentUserId(req)), 'Demandes d’achat créées', 201);
+}
+
+export async function decidePurchaseRequest(req: AuthRequest, res: Response): Promise<void> {
+  const { decision, note } = parseBody(decideRequestSchema, req.body);
+  success(res, await purchaseService.decideRequest(parseId(req.params.id), decision, note, currentUserId(req)), 'Décision enregistrée');
+}
+
+export async function cancelPurchaseRequest(req: AuthRequest, res: Response): Promise<void> {
+  const { note } = parseBody(cancelRequestSchema, req.body);
+  const canManageAll = hasStockCapability(req.user?.roleCode, 'MANAGE_PURCHASES');
+  success(res, await purchaseService.cancelRequest(parseId(req.params.id), note, currentUserId(req), canManageAll), 'Demande annulée');
+}
+
+export async function listPurchaseOrders(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(listPurchaseOrdersQuerySchema, req.query);
+  success(res, await purchaseService.listOrders(query));
+}
+
+export async function getPurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await purchaseService.getOrder(parseId(req.params.id)));
+}
+
+export async function createPurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(createPurchaseOrderSchema, req.body);
+  success(res, await purchaseService.createOrder(data, currentUserId(req)), 'Bon de commande créé', 201);
+}
+
+export async function updatePurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(updatePurchaseOrderSchema, req.body);
+  success(res, await purchaseService.updateOrder(parseId(req.params.id), data, currentUserId(req)), 'Bon de commande modifié');
+}
+
+export async function orderFromRequests(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(orderFromRequestsSchema, req.body);
+  success(res, await purchaseService.orderFromRequests(data, currentUserId(req)), 'Bon de commande créé', 201);
+}
+
+export async function approvePurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const { version } = parseBody(approveOrderSchema, req.body);
+  success(res, await purchaseService.approveOrder(parseId(req.params.id), version, currentUserId(req)), 'Bon de commande validé');
+}
+
+export async function markPurchaseOrderSent(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(markSentSchema, req.body ?? {});
+  success(res, await purchaseService.markSent(parseId(req.params.id), data, currentUserId(req)), 'Bon de commande marqué comme envoyé');
+}
+
+export async function cancelPurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const { reason } = parseBody(closeOrderSchema, req.body);
+  success(res, await purchaseService.cancelOrder(parseId(req.params.id), reason, currentUserId(req)), 'Bon de commande annulé');
+}
+
+export async function closePurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const { reason } = parseBody(closeOrderSchema, req.body);
+  success(res, await purchaseService.closeOrder(parseId(req.params.id), reason, currentUserId(req)), 'Bon de commande soldé');
+}
+
+export async function receivePurchaseOrder(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(receiveOrderSchema, req.body);
+  success(res, await purchaseService.receiveOrder(parseId(req.params.id), data, currentUserId(req)), 'Réception enregistrée', 201);
 }

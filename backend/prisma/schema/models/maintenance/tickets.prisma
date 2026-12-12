@@ -73,6 +73,7 @@ model MaintenanceTicket {
   stockMovements StockMovement[]
   stockReservations StockReservation[]
   toolLoans         StockToolLoan[]
+  purchaseRequests  StockPurchaseRequest[]
 
   ticketAssets MaintenanceTicketAsset[]
 

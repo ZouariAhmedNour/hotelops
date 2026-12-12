@@ -49,6 +49,10 @@ import StockWorkOrdersPage from "../../features/stock/pages/StockWorkOrdersPage"
 import StockTicketPartsPage from "../../features/stock/pages/StockTicketPartsPage";
 import StockAssetCostsPage from "../../features/stock/pages/StockAssetCostsPage";
 import StockToolsPage from "../../features/stock/pages/StockToolsPage";
+import StockReplenishmentPage from "../../features/stock/pages/StockReplenishmentPage";
+import StockPurchaseOrdersPage from "../../features/stock/pages/StockPurchaseOrdersPage";
+import StockPurchaseOrderFormPage from "../../features/stock/pages/StockPurchaseOrderFormPage";
+import StockPurchaseOrderDetailPage from "../../features/stock/pages/StockPurchaseOrderDetailPage";
 
 const AppRouter = () => {
   return (
@@ -143,6 +147,7 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_WORK_ORDERS} element={<StockWorkOrdersPage />} />
               <Route path={ROUTES.STOCK_TICKET_PARTS} element={<StockTicketPartsPage />} />
               <Route path={ROUTES.STOCK_TOOLS} element={<StockToolsPage />} />
+              <Route path={ROUTES.STOCK_REPLENISHMENT} element={<StockReplenishmentPage />} />
             </Route>
 
             <Route
@@ -156,6 +161,10 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_CATEGORIES} element={<StockCategoriesPage />} />
               <Route path={ROUTES.STOCK_RECEIPT} element={<StockReceiptPage />} />
               <Route path={ROUTES.STOCK_ASSET_COSTS} element={<StockAssetCostsPage />} />
+              <Route path={ROUTES.STOCK_PURCHASE_ORDERS} element={<StockPurchaseOrdersPage />} />
+              <Route path={ROUTES.STOCK_PURCHASE_ORDER_NEW} element={<StockPurchaseOrderFormPage />} />
+              <Route path={ROUTES.STOCK_PURCHASE_ORDER_DETAIL} element={<StockPurchaseOrderDetailPage />} />
+              <Route path={ROUTES.STOCK_PURCHASE_ORDER_EDIT} element={<StockPurchaseOrderFormPage />} />
             </Route>
 
             <Route

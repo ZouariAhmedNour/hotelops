@@ -22,6 +22,12 @@ import type {
   ToolInspection,
   ToolLoan,
   ToolOverview,
+  PurchaseOrderDetail,
+  PurchaseOrderLinePayload,
+  PurchaseOrderSummary,
+  PurchaseReceiptLinePayload,
+  PurchaseRequest,
+  PurchaseSuggestion,
 } from "../types/stock.types";
 
 const BASE = "/stock";
@@ -213,6 +219,45 @@ export const stockApi = {
       notes?: string | null;
     },
   ) => data<ToolInspection[]>(apiClient.post(`${BASE}/items/${itemId}/inspections`, payload)),
+
+  /* Réapprovisionnement et achats */
+  purchaseSuggestions: () => data<PurchaseSuggestion[]>(apiClient.get(`${BASE}/purchasing/suggestions`)),
+  listPurchaseRequests: (filters: { status?: string; itemId?: number; mine?: boolean; page?: number; limit?: number }) =>
+    data<Paginated<PurchaseRequest>>(apiClient.get(`${BASE}/purchase-requests`, { params: clean(filters) })),
+  createPurchaseRequest: (payload: {
+    itemId: number;
+    quantity: number;
+    neededBy?: string | null;
+    reason?: "REORDER" | "WORK_ORDER" | "OTHER";
+    ticketNumber?: string | null;
+    supplierId?: number | null;
+    notes?: string | null;
+  }) => data<PurchaseRequest>(apiClient.post(`${BASE}/purchase-requests`, payload)),
+  requestsFromSuggestions: (lines: { itemId: number; quantity: number; supplierId?: number | null }[]) =>
+    data<PurchaseRequest[]>(apiClient.post(`${BASE}/purchase-requests/from-suggestions`, { lines })),
+  decidePurchaseRequest: (id: number, decision: "APPROVE" | "REJECT", note?: string) =>
+    data<PurchaseRequest>(apiClient.post(`${BASE}/purchase-requests/${id}/decide`, { decision, ...(note ? { note } : {}) })),
+  cancelPurchaseRequest: (id: number, note: string) =>
+    data<PurchaseRequest>(apiClient.post(`${BASE}/purchase-requests/${id}/cancel`, { note })),
+  listPurchaseOrders: (filters: { status?: string; supplierId?: number; open?: boolean; page?: number; limit?: number }) =>
+    data<Paginated<PurchaseOrderSummary>>(apiClient.get(`${BASE}/purchase-orders`, { params: clean(filters) })),
+  getPurchaseOrder: (id: number) => data<PurchaseOrderDetail>(apiClient.get(`${BASE}/purchase-orders/${id}`)),
+  createPurchaseOrder: (payload: { supplierId: number; expectedAt?: string | null; notes?: string | null; lines: PurchaseOrderLinePayload[] }) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders`, payload)),
+  updatePurchaseOrder: (id: number, payload: { version: number; expectedAt?: string | null; notes?: string | null; lines: PurchaseOrderLinePayload[] }) =>
+    data<PurchaseOrderDetail>(apiClient.put(`${BASE}/purchase-orders/${id}`, payload)),
+  orderFromRequests: (payload: { supplierId: number; requestIds: number[]; expectedAt?: string | null; notes?: string | null }) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/from-requests`, payload)),
+  approvePurchaseOrder: (id: number, version: number) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/${id}/approve`, { version })),
+  markPurchaseOrderSent: (id: number, payload: { supplierRef?: string | null; expectedAt?: string | null }) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/${id}/send`, payload)),
+  cancelPurchaseOrder: (id: number, reason: string) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/${id}/cancel`, { reason })),
+  closePurchaseOrder: (id: number, reason: string) =>
+    data<PurchaseOrderDetail>(apiClient.post(`${BASE}/purchase-orders/${id}/close`, { reason })),
+  receivePurchaseOrder: (id: number, payload: { reference?: string | null; notes?: string | null; lines: PurchaseReceiptLinePayload[] }) =>
+    data<{ batchId: string; order: PurchaseOrderDetail }>(apiClient.post(`${BASE}/purchase-orders/${id}/receive`, payload)),
 
   audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
     data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),

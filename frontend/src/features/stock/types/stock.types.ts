@@ -11,10 +11,15 @@ export type StockCapability =
   | "ISSUE_STOCK"
   | "MOVE_STOCK"
   | "ADJUST_STOCK"
-  | "RESERVE_STOCK";
+  | "RESERVE_STOCK"
+  | "REQUEST_PURCHASES"
+  | "MANAGE_PURCHASES"
+  | "APPROVE_PURCHASES";
 
 export interface StockMeta {
   capabilities: StockCapability[];
+  /** Utilisateur connecté (PR 5 : savoir qui peut annuler sa propre demande). */
+  userId?: number | null;
   currency: string;
   itemTypes: string[];
   units: string[];
@@ -262,6 +267,7 @@ export interface StockMovement {
   reservationId?: number | null;
   asset?: { id: number; name: string; code: string } | null;
   issuedTo?: PersonRef | null;
+  purchaseOrder?: { id: number; number: string } | null;
 }
 
 export interface ItemStock {
@@ -422,4 +428,124 @@ export interface ToolChoice {
   name: string;
   unit: string;
   isSerialized: boolean;
+}
+
+/* ===================== PR 5 : réapprovisionnement et achats ===================== */
+
+export type PurchaseRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "ORDERED" | "CANCELLED";
+export type PurchaseOrderStatus = "DRAFT" | "APPROVED" | "SENT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
+
+export interface PurchaseSuggestion {
+  item: { id: number; sku: string; name: string; unit: string; criticality: string };
+  free: number;
+  onOrder: number;
+  requested: number;
+  minQty: number | null;
+  reorderPoint: number;
+  maxQty: number | null;
+  belowMin: boolean;
+  suggestedQty: number;
+  leadTimeDays: number | null;
+  supplier: { id: number; name: string; price: Decimal; supplierRef: string | null } | null;
+  suppliers: { id: number; name: string; price: Decimal }[];
+}
+
+export interface PurchaseRequest {
+  id: number;
+  number: string;
+  quantity: Decimal;
+  neededBy: string | null;
+  reason: string;
+  notes: string | null;
+  status: PurchaseRequestStatus;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  item: { id: number; sku: string; name: string; unit: string };
+  ticket: { id: number; ticketNumber: string; title: string } | null;
+  supplier: { id: number; name: string } | null;
+  requestedBy: PersonRef | null;
+  decidedBy: PersonRef | null;
+  orderLine: { id: number; order: { id: number; number: string; status: PurchaseOrderStatus } } | null;
+}
+
+export interface PurchaseOrderSummary {
+  id: number;
+  number: string;
+  status: PurchaseOrderStatus;
+  currency: string;
+  expectedAt: string | null;
+  createdAt: string;
+  approvedAt: string | null;
+  sentAt: string | null;
+  supplier: { id: number; name: string };
+  createdBy: PersonRef | null;
+  lineCount: number;
+  total: number;
+  missingPrices: number;
+  receivedPercent: number;
+}
+
+export interface PurchaseOrderLine {
+  id: number;
+  quantity: Decimal;
+  receivedQty: Decimal;
+  unitPrice: Decimal;
+  supplierRef: string | null;
+  notes: string | null;
+  remaining: number;
+  lineTotal: number | null;
+  item: {
+    id: number;
+    sku: string;
+    name: string;
+    unit: string;
+    isLotTracked: boolean;
+    isSerialized: boolean;
+    defaultBinId: number | null;
+    manufacturerRef: string | null;
+  };
+  requests: { id: number; number: string }[];
+}
+
+export interface PurchaseOrderDetail extends Omit<PurchaseOrderSummary, "createdBy"> {
+  notes: string | null;
+  supplierRef: string | null;
+  updatedAt: string;
+  closedAt: string | null;
+  closeReason: string | null;
+  version: number;
+  supplier: {
+    id: number;
+    name: string;
+    code: string | null;
+    contactName: string | null;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
+  createdBy: PersonRef | null;
+  approvedBy: PersonRef | null;
+  sentBy: PersonRef | null;
+  closedBy: PersonRef | null;
+  lines: PurchaseOrderLine[];
+  receipts: StockMovement[];
+}
+
+export interface PurchaseOrderLinePayload {
+  itemId: number;
+  quantity: number;
+  unitPrice?: number | null;
+  supplierRef?: string | null;
+  notes?: string | null;
+}
+
+export interface PurchaseReceiptLinePayload {
+  lineId: number;
+  binId: number;
+  quantity: number;
+  lotNumber?: string | null;
+  expiresAt?: string | null;
+  serialNumbers?: string[];
+  unitCost?: number | null;
 }

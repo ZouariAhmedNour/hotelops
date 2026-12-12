@@ -28,6 +28,12 @@ export const STOCK_CAPABILITIES = {
   ADJUST_STOCK: ['ADMIN', 'CHEF_MAINT'],
   /** Réserver des pièces sur un ticket (techniciens compris). */
   RESERVE_STOCK: ['ADMIN', 'CHEF_MAINT', 'MAINTENANCE_AGENT', 'MAINTENANCE'],
+  /** Créer une demande d'achat (techniciens compris). */
+  REQUEST_PURCHASES: ['ADMIN', 'CHEF_MAINT', 'MAINTENANCE_AGENT', 'MAINTENANCE'],
+  /** Traiter les demandes, préparer les bons de commande, réceptionner. */
+  MANAGE_PURCHASES: ['ADMIN', 'CHEF_MAINT'],
+  /** Valider un bon de commande (étape humaine obligatoire avant l'envoi). */
+  APPROVE_PURCHASES: ['ADMIN', 'CHEF_MAINT'],
 } as const;
 
 export type StockCapability = keyof typeof STOCK_CAPABILITIES;
