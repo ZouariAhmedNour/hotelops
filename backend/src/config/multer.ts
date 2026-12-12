@@ -6,6 +6,7 @@ import { NextFunction, Request, Response } from "express";
 import { uploadDir } from "./env";
 import { error } from "../utils/response";
 import { findInputViolation } from "../middleware/security";
+import { cloudinaryEnabled, uploadBuffer } from "./cloudinary";
 
 // Dossier calculé une seule fois, et créé s'il n'existe pas
 const uploadPath = path.join(__dirname, "../../", uploadDir);
@@ -28,17 +29,9 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/heif": ".heif",
 };
 
-// 🔹 Storage configuration
-const storage: StorageEngine = multer.diskStorage({
-  destination: (_req: Request, _file, cb) => {
-    cb(null, uploadPath);
-  },
+// 🔹 Fichier gardé en mémoire : il n'est écrit (Cloudinary ou disque) qu'après les contrôles.
+const storage: StorageEngine = multer.memoryStorage();
 
-  filename: (_req: Request, file, cb) => {
-    // UUID v4 : nom impossible à deviner (les fichiers sont servis sans auth).
-    cb(null, `attachment-${crypto.randomUUID()}${ALLOWED_TYPES[file.mimetype] ?? ".bin"}`);
-  },
-});
 
 // 🔹 File filter (1er filtre, sur le type déclaré par le client)
 const fileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback) => {
@@ -90,15 +83,8 @@ function matchesSignature(mimetype: string, head: Buffer): boolean {
   }
 }
 
-function readHead(filePath: string): Buffer {
-  const fd = fs.openSync(filePath, "r");
-  try {
-    const buffer = Buffer.alloc(16);
-    fs.readSync(fd, buffer, 0, 16, 0);
-    return buffer;
-  } finally {
-    fs.closeSync(fd);
-  }
+function readHead(file: Express.Multer.File): Buffer {
+  return file.buffer.subarray(0, 16);
 }
 
 function collectFiles(req: Request): Express.Multer.File[] {
@@ -108,30 +94,53 @@ function collectFiles(req: Request): Express.Multer.File[] {
   return [];
 }
 
+/** Dossier Cloudinary selon la route : /api/tickets/... -> "tickets". */
+function folderFor(req: Request): string {
+  const segment = req.baseUrl.split("/").filter(Boolean).pop() ?? "divers";
+  return segment.replace(/[^a-z0-9-]/gi, "") || "divers";
+}
+
+/** Sans Cloudinary (développement) : on écrit sur le disque comme avant. */
+async function saveLocally(file: Express.Multer.File): Promise<void> {
+  const filename = `attachment-${crypto.randomUUID()}${ALLOWED_TYPES[file.mimetype] ?? ".bin"}`;
+  const fullPath = path.join(uploadPath, filename);
+  await fs.promises.writeFile(fullPath, file.buffer);
+  file.filename = filename;
+  file.path = fullPath;
+}
+
 /** À placer juste après upload.single(...) / upload.array(...). */
-export function verifyUploads(req: Request, res: Response, next: NextFunction) {
+export async function verifyUploads(req: Request, res: Response, next: NextFunction) {
   const files = collectFiles(req);
-  const invalid = files.filter((file) => {
-    try {
-      return !matchesSignature(file.mimetype, readHead(file.path));
-    } catch {
-      return true;
-    }
-  });
 
   // Les champs texte d'un formulaire multipart ne sont parses qu'ici (par multer),
   // APRES le pare-feu global : on leur applique donc le meme controle.
   const bodyViolation = findInputViolation(req.body, "body");
   if (bodyViolation) {
-    for (const file of files) fs.promises.unlink(file.path).catch(() => undefined);
     error(res, "Données invalides", 422, [bodyViolation]);
     return;
   }
 
+  const invalid = files.filter((file) => !matchesSignature(file.mimetype, readHead(file)));
   if (invalid.length > 0) {
-    // On supprime TOUS les fichiers de la requête : rien de douteux ne reste sur le disque.
-    for (const file of files) fs.promises.unlink(file.path).catch(() => undefined);
+    // Rien n'a encore été écrit : il n'y a rien à supprimer.
     error(res, "Le contenu du fichier ne correspond pas à son type", 415);
+    return;
+  }
+
+  try {
+    for (const file of files) {
+      if (cloudinaryEnabled) {
+        const result = await uploadBuffer(file.buffer, folderFor(req));
+        file.path = result.secure_url; // URL https complète, à enregistrer en base
+        file.filename = result.public_id;
+      } else {
+        await saveLocally(file);
+      }
+    }
+    } catch (err) {
+    console.error("[upload] Envoi du fichier impossible :", (err as { message?: string })?.message ?? err);
+    error(res, "Impossible d'enregistrer le fichier, réessayez", 502);
     return;
   }
   next();

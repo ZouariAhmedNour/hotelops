@@ -7,6 +7,7 @@ import {
   assessTicketSafety,
   persistTicketRiskAssessment,
 } from "./safetyAssessmentService";
+import { storedFilePath } from "../utils/storedFiles";
 
 type CreatePublicTicketInput = {
   token: string;
@@ -294,7 +295,7 @@ export const publicTicketService = {
         await tx.maintenanceAttachment.createMany({
           data: files.map((file) => ({
             ticketId: ticket.id,
-            filePath: `/uploads/${file.filename}`,
+            filePath: storedFilePath(file),
             fileName: file.originalname,
             mimeType: file.mimetype,
             fileSize: file.size,

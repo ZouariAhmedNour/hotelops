@@ -106,17 +106,17 @@ const emptyToUndefined = (value: unknown) =>
 const createSchema = z.object({
   // Titre, catégorie et priorité deviennent facultatifs : depuis l'app mobile,
   // c'est l'agent IA qui les déduit de la description et de l'équipement.
-  title: z.preprocess(emptyToUndefined, safeText(3, 150).optional()),
+  // Le .optional() extérieur accepte une clé absente ; l'intérieur accepte "" (vidé par emptyToUndefined).
+  title: z.preprocess(emptyToUndefined, safeText(3, 150).optional()).optional(),
   description: safeText(5, 5000),
   locationId: z.coerce.number().int().positive(),
-  categoryId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
-  priorityId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  categoryId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()).optional(),
+  priorityId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()).optional(),
   reportedFrom: z.enum(["mobile", "web", "reception"]).optional(),
-  urgencyLevel: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
-  assetIds: z.preprocess(
-    parseAssetIds,
-    z.array(z.coerce.number().int().positive()).max(30)
-  ),
+  urgencyLevel: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()).optional(),
+  assetIds: z
+    .preprocess(parseAssetIds, z.array(z.coerce.number().int().positive()).max(30))
+    .default([]),
 });
 
 const assignSchema = z.object({

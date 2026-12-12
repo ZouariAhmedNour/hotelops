@@ -95,6 +95,7 @@ import { parseBody, parseId, parseQuery } from '../utils/validate';
 import { currentUserId } from '../utils/requestUser';
 import { unprocessable } from '../utils/appError';
 import { success } from '../utils/response';
+import { removeStoredFile, storedFilePath } from '../utils/storedFiles';
 
 const includeInactiveQuery = z.object({ includeInactive: z.enum(['true', 'false']).optional() });
 
@@ -199,10 +200,10 @@ export async function removeCompatibleAsset(req: AuthRequest, res: Response): Pr
 export async function addPhoto(req: AuthRequest, res: Response): Promise<void> {
   if (!req.file) throw unprocessable('Aucune image reçue');
   if (!req.file.mimetype.startsWith('image/')) {
-    await fs.promises.unlink(req.file.path).catch(() => undefined);
+    await removeStoredFile(req.file.path);
     throw unprocessable('Seules les images (JPEG, PNG, WebP, HEIC) sont acceptées');
   }
-  const item = await itemService.addPhoto(parseId(req.params.id), `/${uploadDir}/${req.file.filename}`, currentUserId(req));
+  const item = await itemService.addPhoto(parseId(req.params.id), storedFilePath(req.file), currentUserId(req));
   success(res, item, 'Photo ajoutée', 201);
 }
 

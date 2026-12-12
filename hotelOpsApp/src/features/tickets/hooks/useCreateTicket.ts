@@ -93,10 +93,7 @@ export function useCreateTicket() {
 
       return ticket;
     } catch (error: any) {
-      console.log(
-        "CREATE TICKET ERROR =",
-        error?.response?.data || error?.message || error
-      );
+      console.log("CREATE TICKET ERROR =", JSON.stringify(error?.response?.data ?? error, null, 2));
 
       const backendMessage =
         error?.response?.data?.message ||

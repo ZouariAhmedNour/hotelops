@@ -5,6 +5,7 @@ import {
   assessTicketSafety,
   persistTicketRiskAssessment,
 } from "./safetyAssessmentService";
+import { storedFilePath } from "../utils/storedFiles";
 
 type PartialResolveTaskInput = {
   temporaryFixNote: string;
@@ -1314,7 +1315,7 @@ if (sourceAgentAttachments.length > 0) {
     const attachment = await prisma.maintenanceAttachment.create({
       data: {
         ticketId,
-        filePath: `/uploads/${file.filename}`,
+        filePath: storedFilePath(file),
         fileName: file.originalname,
         mimeType: file.mimetype,
         fileSize: file.size,
