@@ -53,6 +53,12 @@ import StockReplenishmentPage from "../../features/stock/pages/StockReplenishmen
 import StockPurchaseOrdersPage from "../../features/stock/pages/StockPurchaseOrdersPage";
 import StockPurchaseOrderFormPage from "../../features/stock/pages/StockPurchaseOrderFormPage";
 import StockPurchaseOrderDetailPage from "../../features/stock/pages/StockPurchaseOrderDetailPage";
+import StockCountsPage from "../../features/stock/pages/StockCountsPage";
+import StockCountDetailPage from "../../features/stock/pages/StockCountDetailPage";
+import StockCountEntryPage from "../../features/stock/pages/StockCountEntryPage";
+import StockMobilePage from "../../features/stock/pages/StockMobilePage";
+import StockDashboardPage from "../../features/stock/pages/StockDashboardPage";
+import StockReportsPage from "../../features/stock/pages/StockReportsPage";
 
 const AppRouter = () => {
   return (
@@ -148,6 +154,10 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_TICKET_PARTS} element={<StockTicketPartsPage />} />
               <Route path={ROUTES.STOCK_TOOLS} element={<StockToolsPage />} />
               <Route path={ROUTES.STOCK_REPLENISHMENT} element={<StockReplenishmentPage />} />
+              <Route path={ROUTES.STOCK_COUNTS} element={<StockCountsPage />} />
+              <Route path={ROUTES.STOCK_COUNT_DETAIL} element={<StockCountDetailPage />} />
+              <Route path={ROUTES.STOCK_COUNT_ENTRY} element={<StockCountEntryPage />} />
+              <Route path={ROUTES.STOCK_MOBILE} element={<StockMobilePage />} />
             </Route>
 
             <Route
@@ -165,6 +175,8 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_PURCHASE_ORDER_NEW} element={<StockPurchaseOrderFormPage />} />
               <Route path={ROUTES.STOCK_PURCHASE_ORDER_DETAIL} element={<StockPurchaseOrderDetailPage />} />
               <Route path={ROUTES.STOCK_PURCHASE_ORDER_EDIT} element={<StockPurchaseOrderFormPage />} />
+              <Route path={ROUTES.STOCK_DASHBOARD} element={<StockDashboardPage />} />
+              <Route path={ROUTES.STOCK_REPORTS} element={<StockReportsPage />} />
             </Route>
 
             <Route

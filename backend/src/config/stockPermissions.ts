@@ -34,6 +34,12 @@ export const STOCK_CAPABILITIES = {
   MANAGE_PURCHASES: ['ADMIN', 'CHEF_MAINT'],
   /** Valider un bon de commande (étape humaine obligatoire avant l'envoi). */
   APPROVE_PURCHASES: ['ADMIN', 'CHEF_MAINT'],
+  /** Saisir des quantités comptées pendant un inventaire (techniciens compris). */
+  COUNT_STOCK: ['ADMIN', 'CHEF_MAINT', 'MAINTENANCE_AGENT', 'MAINTENANCE'],
+  /** Lancer, clôturer, valider ou annuler un inventaire (les écarts deviennent des ajustements). */
+  MANAGE_COUNTS: ['ADMIN', 'CHEF_MAINT'],
+  /** Tableau de bord et rapports du magasin. */
+  VIEW_REPORTS: ['ADMIN', 'CHEF_MAINT'],
 } as const;
 
 export type StockCapability = keyof typeof STOCK_CAPABILITIES;

@@ -17,6 +17,8 @@ const ItemPicker = ({
 }) => {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<StockItemSummary[]>([]);
+  /** Terme pour lequel la recherche a répondu (pour afficher « aucun article »). */
+  const [searched, setSearched] = useState("");
 
   useEffect(() => {
     const term = search.trim();
@@ -25,7 +27,11 @@ const ItemPicker = ({
     const timer = window.setTimeout(() => {
       stockApi
         .listItems({ search: term, limit: 8 })
-        .then((page) => !ignore && setResults(page.items.filter((item) => !item.archivedAt)))
+        .then((page) => {
+          if (ignore) return;
+          setResults(page.items.filter((item) => !item.archivedAt));
+          setSearched(term);
+        })
         .catch(() => undefined);
     }, 350);
     return () => {
@@ -53,7 +59,28 @@ const ItemPicker = ({
 
   return (
     <div className="relative">
-      <Input label={label} placeholder="Nom, référence, code-barres…" maxLength={80} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <Input
+        label={label}
+        placeholder="Nom, référence, code-barres…"
+        maxLength={80}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={(e) => {
+          // Entrée (ou douchette) : s'il n'y a qu'un résultat, il est choisi directement.
+          if (e.key === "Enter" && results.length === 1 && search.trim().length >= 2) {
+            e.preventDefault();
+            onChange(results[0]);
+            setResults([]);
+          }
+        }}
+      />
+      <p className="mt-1 text-xs text-slate-400">
+        {search.trim().length < 2
+          ? "Tapez au moins 2 caractères, puis choisissez l’article dans la liste."
+          : results.length === 0 && searched === search.trim()
+            ? "Aucun article trouvé : vérifiez le nom ou la référence."
+            : "Cliquez sur l’article dans la liste pour le sélectionner."}
+      </p>
       {search.trim().length >= 2 && results.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
           {results.map((item) => (

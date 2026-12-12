@@ -91,6 +91,16 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
     children: [
       {
+        label: "Tableau de bord",
+        path: ROUTES.STOCK_DASHBOARD,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
+      {
+        label: "Magasin de poche",
+        path: ROUTES.STOCK_MOBILE,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
         label: "Catalogue",
         path: ROUTES.STOCKS,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
@@ -143,6 +153,16 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
       {
         label: "Bons de commande",
         path: ROUTES.STOCK_PURCHASE_ORDERS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
+      {
+        label: "Inventaires",
+        path: ROUTES.STOCK_COUNTS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
+        label: "Rapports",
+        path: ROUTES.STOCK_REPORTS,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
     ],

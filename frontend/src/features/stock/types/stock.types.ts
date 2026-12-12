@@ -14,7 +14,10 @@ export type StockCapability =
   | "RESERVE_STOCK"
   | "REQUEST_PURCHASES"
   | "MANAGE_PURCHASES"
-  | "APPROVE_PURCHASES";
+  | "APPROVE_PURCHASES"
+  | "COUNT_STOCK"
+  | "MANAGE_COUNTS"
+  | "VIEW_REPORTS";
 
 export interface StockMeta {
   capabilities: StockCapability[];
@@ -548,4 +551,101 @@ export interface PurchaseReceiptLinePayload {
   expiresAt?: string | null;
   serialNumbers?: string[];
   unitCost?: number | null;
+}
+
+/* ===================== PR 6 : inventaires ===================== */
+
+export type CountStatus = "OPEN" | "SUBMITTED" | "POSTED" | "CANCELLED";
+
+export interface CountProgress {
+  lines: number;
+  counted: number;
+  withVariance: number;
+}
+
+export interface StockCount {
+  id: number;
+  number: string;
+  title: string;
+  status: CountStatus;
+  onlyDue: boolean;
+  isBlind: boolean;
+  criticality: string | null;
+  notes: string | null;
+  version: number;
+  createdAt: string;
+  submittedAt: string | null;
+  postedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  warehouse: { id: number; name: string; code: string };
+  bin: { id: number; label: string } | null;
+  category: { id: number; name: string } | null;
+  createdBy: PersonRef | null;
+  submittedBy: PersonRef | null;
+  postedBy: PersonRef | null;
+  cancelledBy: PersonRef | null;
+  progress: CountProgress;
+}
+
+export interface StockCountDetail extends StockCount {
+  varianceValue: number | null;
+  expectedHidden: boolean;
+  bins: { id: number; label: string }[];
+}
+
+export interface StockCountLine {
+  id: number;
+  status: string;
+  expectedQty: Decimal;
+  countedQty: Decimal;
+  systemQtyAtCount: Decimal;
+  countedAt: string | null;
+  isExtra: boolean;
+  notes: string | null;
+  postedDelta: Decimal;
+  delta: number | null;
+  deltaValue: number | null;
+  countedBy: PersonRef | null;
+  item: { id: number; sku: string; name: string; unit: string; barcode: string | null; isSerialized: boolean };
+  lot: { id: number; lotNumber: string | null; serialNumber: string | null; expiresAt: string | null } | null;
+  bin: { id: number; label: string };
+}
+
+/* ===================== PR 7 : tableau de bord et rapports ===================== */
+
+export interface StockDashboard {
+  generatedAt: string;
+  kpis: {
+    activeItems: number;
+    lowStock: number;
+    criticalAlerts: number;
+    expiredLots: number;
+    expiringSoonLots: number;
+    quarantineLines: number;
+    openReservations: number;
+    overdueLoans: number;
+    inspectionsDue: number;
+    pendingRequests: number;
+    ordersToApprove: number;
+    lateOrders: number;
+    activeCounts: number;
+    itemsDueForCount: number;
+    stockValue: number | null;
+    itemsWithoutCost: number | null;
+  };
+  criticalItems: { id: number; sku: string; name: string; unit: string; available: number; minQty: number | null }[];
+  activity: { day: string; issues: number; receipts: number; returns: number; issueValue: number }[];
+  topConsumed: { itemId: number; sku: string; name: string; unit: string; quantity: number; value: number | null }[];
+  countFrequencyDays: Record<string, number>;
+}
+
+export type StockReportType = "valuation" | "consumption" | "dormant" | "variances";
+
+export interface StockReportResult {
+  from?: string;
+  to?: string;
+  days?: number;
+  lines: Record<string, unknown>[];
+  totals: Record<string, unknown>;
 }

@@ -26,7 +26,7 @@ import {
 } from '../validators/stockValidators';
 const router = Router();
 
-for (const param of ['id', 'supplierId', 'assetId', 'documentId', 'binId', 'equivalentId']) {
+for (const param of ['id', 'supplierId', 'assetId', 'documentId', 'binId', 'equivalentId', 'lineId']) {
   router.param(param, numericIdParam);
 }
 
@@ -214,5 +214,37 @@ router.post('/purchase-orders/:id/send', requireStock('MANAGE_PURCHASES'), ah(st
 router.post('/purchase-orders/:id/cancel', requireStock('MANAGE_PURCHASES'), ah(stock.cancelPurchaseOrder));
 router.post('/purchase-orders/:id/close', requireStock('MANAGE_PURCHASES'), ah(stock.closePurchaseOrder));
 router.post('/purchase-orders/:id/receive', requireStock('MANAGE_PURCHASES'), ah(stock.receivePurchaseOrder));
+
+/* ===================== PR 6 : inventaires ===================== */
+
+doc('get', '/counts', 'Inventaires (filtres : statut, magasin) avec leur avancement.');
+doc('post', '/counts', 'Lancer un inventaire (magasin, emplacement, catégorie, criticité, inventaire tournant).');
+doc('get', '/counts/{id}', 'Détail d’un inventaire : avancement, écarts, emplacements.');
+doc('get', '/counts/{id}/lines', 'Lignes à compter (filtres : emplacement, recherche/code-barres, non comptées).');
+doc('put', '/counts/{id}/lines/{lineId}', 'Saisir la quantité comptée d’une ligne.');
+doc('post', '/counts/{id}/lines', 'Ajouter un article trouvé sur place (ligne déjà comptée).');
+doc('post', '/counts/{id}/submit', 'Terminer le comptage (toutes les lignes comptées).');
+doc('post', '/counts/{id}/reopen', 'Renvoyer en comptage.');
+doc('post', '/counts/{id}/post', 'Valider : chaque écart devient un ajustement de stock.');
+doc('post', '/counts/{id}/cancel', 'Annuler un inventaire non validé.');
+
+router.get('/counts', requireStock('COUNT_STOCK'), ah(stock.listCounts));
+router.post('/counts', requireStock('MANAGE_COUNTS'), ah(stock.createCount));
+router.get('/counts/:id', requireStock('COUNT_STOCK'), ah(stock.getCount));
+router.get('/counts/:id/lines', requireStock('COUNT_STOCK'), ah(stock.listCountLines));
+router.put('/counts/:id/lines/:lineId', requireStock('COUNT_STOCK'), ah(stock.enterCount));
+router.post('/counts/:id/lines', requireStock('COUNT_STOCK'), ah(stock.addCountLine));
+router.post('/counts/:id/submit', requireStock('MANAGE_COUNTS'), ah(stock.submitCount));
+router.post('/counts/:id/reopen', requireStock('MANAGE_COUNTS'), ah(stock.reopenCount));
+router.post('/counts/:id/post', requireStock('MANAGE_COUNTS'), ah(stock.postCount));
+router.post('/counts/:id/cancel', requireStock('MANAGE_COUNTS'), ah(stock.cancelCount));
+
+/* ===================== PR 7 : tableau de bord et rapports ===================== */
+
+doc('get', '/dashboard', 'Indicateurs du magasin : alertes, achats, inventaires, activité des 30 derniers jours.');
+doc('get', '/reports/{type}', 'Rapport : valuation (coûts requis), consumption, dormant, variances. Filtres : from, to, warehouseId, categoryId, days.');
+
+router.get('/dashboard', requireStock('VIEW_REPORTS'), ah(stock.stockDashboard));
+router.get('/reports/:type', requireStock('VIEW_REPORTS'), ah(stock.stockReport));
 
 export default router;
