@@ -215,7 +215,7 @@ export const documentMetaSchema = z.object({
 });
 
 export const auditQuerySchema = paginationQuery.extend({
-  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS', 'TOOL_LOAN', 'TOOL_INSPECTION']).optional(),
+  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS', 'TOOL_LOAN', 'TOOL_INSPECTION', 'PURCHASE_REQUEST', 'PURCHASE_ORDER']).optional(),
   entityId: queryId.optional(),
 });
 
@@ -418,3 +418,109 @@ export const createInspectionSchema = z.object({
   notes: optionalText(1000),
 });
 export type CreateInspectionInput = z.infer<typeof createInspectionSchema>;
+
+/* ===================== PR 5 : réapprovisionnement et achats ===================== */
+
+export const createPurchaseRequestSchema = z.object({
+  itemId: dbId,
+  quantity: moveQty,
+  neededBy: isoDate.optional().nullable(),
+  reason: z.enum(['REORDER', 'WORK_ORDER', 'OTHER']).default('OTHER'),
+  ticketNumber: ticketNumber.optional().nullable(),
+  supplierId: dbId.optional().nullable(),
+  notes: optionalText(1000),
+});
+export type CreatePurchaseRequestInput = z.infer<typeof createPurchaseRequestSchema>;
+
+export const requestsFromSuggestionsSchema = z.object({
+  lines: z
+    .array(z.object({ itemId: dbId, quantity: moveQty, supplierId: dbId.optional().nullable() }))
+    .min(1)
+    .max(100),
+});
+export type RequestsFromSuggestionsInput = z.infer<typeof requestsFromSuggestionsSchema>;
+
+export const decideRequestSchema = z
+  .object({ decision: z.enum(['APPROVE', 'REJECT']), note: optionalText(500) })
+  .refine((value) => value.decision === 'APPROVE' || Boolean(value.note), {
+    message: 'Motif obligatoire pour un refus',
+    path: ['note'],
+  });
+
+export const cancelRequestSchema = z.object({ note: safeText(3, 500) });
+
+export const listPurchaseRequestsQuerySchema = paginationQuery.extend({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'ORDERED', 'CANCELLED']).optional(),
+  itemId: queryId.optional(),
+  mine: boolFlag.optional(),
+});
+export type ListPurchaseRequestsQuery = z.infer<typeof listPurchaseRequestsQuerySchema>;
+
+const purchaseOrderLineSchema = z.object({
+  itemId: dbId,
+  quantity: moveQty,
+  unitPrice: money.optional().nullable(),
+  supplierRef: optionalText(80),
+  notes: optionalText(500),
+});
+
+export const createPurchaseOrderSchema = z.object({
+  supplierId: dbId,
+  expectedAt: isoDate.optional().nullable(),
+  notes: optionalText(2000),
+  lines: z.array(purchaseOrderLineSchema).min(1).max(200),
+});
+export type CreatePurchaseOrderInput = z.infer<typeof createPurchaseOrderSchema>;
+
+export const updatePurchaseOrderSchema = z.object({
+  version: z.number().int().min(0),
+  expectedAt: isoDate.optional().nullable(),
+  notes: optionalText(2000),
+  lines: z.array(purchaseOrderLineSchema).min(1).max(200),
+});
+export type UpdatePurchaseOrderInput = z.infer<typeof updatePurchaseOrderSchema>;
+
+export const orderFromRequestsSchema = z.object({
+  supplierId: dbId,
+  requestIds: z.array(dbId).min(1).max(200),
+  expectedAt: isoDate.optional().nullable(),
+  notes: optionalText(2000),
+});
+export type OrderFromRequestsInput = z.infer<typeof orderFromRequestsSchema>;
+
+export const approveOrderSchema = z.object({ version: z.number().int().min(0) });
+
+export const markSentSchema = z.object({
+  supplierRef: optionalText(80),
+  expectedAt: isoDate.optional().nullable(),
+});
+export type MarkSentInput = z.infer<typeof markSentSchema>;
+
+export const closeOrderSchema = z.object({ reason: safeText(3, 500) });
+
+export const receiveOrderSchema = z.object({
+  reference: optionalText(60),
+  notes: optionalText(1000),
+  lines: z
+    .array(
+      z.object({
+        lineId: dbId,
+        binId: dbId,
+        quantity: moveQty,
+        lotNumber: lotText.optional().nullable(),
+        expiresAt: isoDate.optional().nullable(),
+        serialNumbers: z.array(lotText).max(200).optional(),
+        unitCost: money.optional().nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type ReceiveOrderInput = z.infer<typeof receiveOrderSchema>;
+
+export const listPurchaseOrdersQuerySchema = paginationQuery.extend({
+  status: z.enum(['DRAFT', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED']).optional(),
+  supplierId: queryId.optional(),
+  open: boolFlag.optional(),
+});
+export type ListPurchaseOrdersQuery = z.infer<typeof listPurchaseOrdersQuerySchema>;

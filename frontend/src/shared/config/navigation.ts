@@ -135,6 +135,16 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         path: ROUTES.STOCK_RECEIPT,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
+      {
+        label: "Réapprovisionnement",
+        path: ROUTES.STOCK_REPLENISHMENT,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+      },
+      {
+        label: "Bons de commande",
+        path: ROUTES.STOCK_PURCHASE_ORDERS,
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
+      },
     ],
   },
   {

@@ -71,6 +71,7 @@ const movementSelect = {
   reservationId: true,
   asset: { select: { id: true, name: true, code: true } },
   issuedTo: { select: { id: true, firstName: true, lastName: true } },
+  purchaseOrder: { select: { id: true, number: true } },
 } satisfies Prisma.StockMovementSelect;
 
 type BinRow = { code: string; zone: string | null; rack: string | null; shelf: string | null; bin: string | null; warehouse: { name: string } };
@@ -232,34 +233,77 @@ async function freeQuantity(tx: Tx, itemId: number) {
 
 /* ------------------------------ Réception ----------------------------- */
 
-export async function receive(input: ReceiptInput, userId: number | null) {
+/** Lien optionnel avec un bon de commande (PR 5) : une ligne de bon par ligne reçue. */
+export interface PurchaseReceiptLink {
+  orderId: number;
+  lineIds: number[];
+}
+
+export async function receive(input: ReceiptInput, userId: number | null, purchase?: PurchaseReceiptLink) {
   const batchId = randomUUID();
   const ids = await run(async (tx) => {
-    if (input.supplierId) {
-      const supplier = await tx.supplier.findUnique({ where: { id: input.supplierId }, select: { isActive: true } });
-      if (!supplier) throw notFound('Fournisseur introuvable');
-      if (!supplier.isActive) throw unprocessable('Fournisseur désactivé');
+    // Réception d'un bon de commande : le bon est verrouillé pour éviter deux réceptions simultanées.
+    let order: { id: number; supplierId: number; lines: { id: number; itemId: number; quantity: Dec; receivedQty: Dec; unitPrice: Dec | null }[] } | null = null;
+    if (purchase) {
+      await tx.$queryRaw`SELECT "id" FROM "StockPurchaseOrder" WHERE "id" = ${purchase.orderId} FOR UPDATE`;
+      const found = await tx.stockPurchaseOrder.findUnique({
+        where: { id: purchase.orderId },
+        select: {
+          id: true,
+          status: true,
+          supplierId: true,
+          lines: { select: { id: true, itemId: true, quantity: true, receivedQty: true, unitPrice: true } },
+        },
+      });
+      if (!found) throw notFound('Bon de commande introuvable');
+      if (!['APPROVED', 'SENT', 'PARTIALLY_RECEIVED'].includes(found.status)) {
+        throw unprocessable('Ce bon de commande ne peut pas être réceptionné : il doit être validé et non soldé');
+      }
+      order = found;
     }
+    const supplierId = order ? order.supplierId : input.supplierId ?? null;
+    if (supplierId) {
+      const supplier = await tx.supplier.findUnique({ where: { id: supplierId }, select: { isActive: true } });
+      if (!supplier) throw notFound('Fournisseur introuvable');
+      if (!supplier.isActive && !order) throw unprocessable('Fournisseur désactivé');
+    }
+    const receivedNow = new Map<number, Dec>();
     const created: number[] = [];
     for (const [index, line] of input.lines.entries()) {
       const where = `(ligne ${index + 1})`;
       const item = await loadItem(tx, line.itemId);
       const bin = await loadBin(tx, line.binId);
       checkQuantity(item, line.quantity, { allowMany: true });
+
+      let orderLine: { id: number; unitPrice: Dec | null } | null = null;
+      if (order && purchase) {
+        const found = order.lines.find((candidate) => candidate.id === purchase.lineIds[index]);
+        if (!found || found.itemId !== item.id) throw unprocessable(`Article différent de la ligne du bon de commande ${where}`);
+        const already = receivedNow.get(found.id) ?? dec(0);
+        const remaining = dec(found.quantity).minus(found.receivedQty).minus(already);
+        if (dec(line.quantity).greaterThan(remaining)) {
+          throw unprocessable(`${item.sku} ${where} : il ne reste que ${fmt(remaining.isNegative() ? 0 : remaining)} à recevoir sur ce bon`);
+        }
+        receivedNow.set(found.id, already.plus(line.quantity));
+        orderLine = found;
+      }
+
       const expiresAt = line.expiresAt ? new Date(`${line.expiresAt}T00:00:00Z`) : null;
       if (expiresAt && Number.isNaN(expiresAt.getTime())) throw unprocessable(`Date de péremption invalide ${where}`);
       if (isExpired(expiresAt)) throw unprocessable(`Lot déjà périmé ${where} : refusez la livraison ou mettez-le au rebut`);
-      const unitCost = line.unitCost ?? null;
+      const unitCost: number | Dec | null = line.unitCost ?? orderLine?.unitPrice ?? null;
       const base = {
         type: 'RECEIPT',
         itemId: item.id,
         toBinId: bin.id,
         toStatus: 'AVAILABLE',
         unitCost,
-        supplierId: input.supplierId ?? null,
+        supplierId,
         reference: input.reference ?? null,
         notes: input.notes ?? null,
         batchId,
+        purchaseOrderId: order?.id ?? null,
+        purchaseOrderLineId: orderLine?.id ?? null,
         userId,
       };
 
@@ -272,7 +316,7 @@ export async function receive(input: ReceiptInput, userId: number | null) {
           const existing = await tx.stockLot.findUnique({ where: { itemId_serialNumber: { itemId: item.id, serialNumber } } });
           if (existing) throw conflict(`N° de série ${serialNumber} déjà connu pour ${item.sku}`);
           const lot = await tx.stockLot.create({
-            data: { itemId: item.id, serialNumber, expiresAt, supplierId: input.supplierId ?? null, unitCost },
+            data: { itemId: item.id, serialNumber, expiresAt, supplierId, unitCost },
           });
           await addToBucket(tx, { itemId: item.id, binId: bin.id, lotId: lot.id, status: 'AVAILABLE' }, dec(1));
           const movement = await tx.stockMovement.create({ data: { ...base, lotId: lot.id, quantity: dec(1) }, select: { id: true } });
@@ -293,7 +337,7 @@ export async function receive(input: ReceiptInput, userId: number | null) {
             lotId = existing.id;
           } else {
             const lot = await tx.stockLot.create({
-              data: { itemId: item.id, lotNumber, expiresAt, supplierId: input.supplierId ?? null, unitCost },
+              data: { itemId: item.id, lotNumber, expiresAt, supplierId, unitCost },
             });
             lotId = lot.id;
           }
@@ -306,16 +350,36 @@ export async function receive(input: ReceiptInput, userId: number | null) {
         created.push(movement.id);
       }
 
-      if (input.supplierId) {
+      if (orderLine) {
+        await tx.stockPurchaseOrderLine.update({
+          where: { id: orderLine.id },
+          data: { receivedQty: { increment: dec(line.quantity) } },
+        });
+      }
+      if (supplierId) {
         await tx.stockItemSupplier.updateMany({
-          where: { itemId: item.id, supplierId: input.supplierId },
+          where: { itemId: item.id, supplierId },
           data: { lastPurchasedAt: new Date() },
         });
       }
     }
+    if (order) await refreshOrderStatus(tx, order.id);
     return created;
   });
   return { batchId, movements: await movementsByIds(ids) };
+}
+
+/** Recalcule le statut d'un bon de commande à partir des quantités reçues. */
+async function refreshOrderStatus(tx: Tx, orderId: number) {
+  const order = await tx.stockPurchaseOrder.findUnique({
+    where: { id: orderId },
+    select: { status: true, sentAt: true, lines: { select: { quantity: true, receivedQty: true } } },
+  });
+  if (!order || !['APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status)) return;
+  const anyReceived = order.lines.some((line) => dec(line.receivedQty).greaterThan(0));
+  const allReceived = order.lines.length > 0 && order.lines.every((line) => dec(line.receivedQty).greaterThanOrEqualTo(line.quantity));
+  const status = allReceived ? 'RECEIVED' : anyReceived ? 'PARTIALLY_RECEIVED' : order.sentAt ? 'SENT' : 'APPROVED';
+  if (status !== order.status) await tx.stockPurchaseOrder.update({ where: { id: orderId }, data: { status } });
 }
 
 /* ------------------------------- Sorties ------------------------------ */
@@ -617,6 +681,15 @@ export async function reverse(movementId: number, notes: string, userId: number 
       await loadBin(tx, original.fromBinId);
       await addToBucket(tx, { itemId: original.itemId, binId: original.fromBinId, lotId: original.lotId, status: original.fromStatus }, quantity);
     }
+    // Annuler une réception de bon de commande remet la quantité « à recevoir ».
+    if (original.type === 'RECEIPT' && original.purchaseOrderLineId && original.purchaseOrderId) {
+      await tx.$queryRaw`SELECT "id" FROM "StockPurchaseOrder" WHERE "id" = ${original.purchaseOrderId} FOR UPDATE`;
+      await tx.stockPurchaseOrderLine.update({
+        where: { id: original.purchaseOrderLineId },
+        data: { receivedQty: { decrement: quantity } },
+      });
+      await refreshOrderStatus(tx, original.purchaseOrderId);
+    }
     // Annuler une remise rouvre la réservation correspondante.
     if (original.type === 'ISSUE' && original.reservationId) {
       const reservation = await tx.stockReservation.findUnique({ where: { id: original.reservationId } });
@@ -648,6 +721,8 @@ export async function reverse(movementId: number, notes: string, userId: number 
         reservationId: original.reservationId,
         assetId: original.assetId,
         issuedToId: original.issuedToId,
+        purchaseOrderId: original.purchaseOrderId,
+        purchaseOrderLineId: original.purchaseOrderLineId,
         userId,
       },
       select: { id: true },
@@ -855,4 +930,5 @@ export {
   removeFromBucket,
   todayUtc,
   fmt,
+  movementsByIds,
 };

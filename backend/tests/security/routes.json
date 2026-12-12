@@ -206,5 +206,21 @@
 ["POST", "/api/stock/tool-loans/:id/lost", "staff"],
 ["POST", "/api/stock/tool-loans/:id/extend", "staff"],
 ["GET", "/api/stock/items/:id/inspections", "staff"],
-["POST", "/api/stock/items/:id/inspections", "staff"]
+["POST", "/api/stock/items/:id/inspections", "staff"],
+["GET", "/api/stock/purchasing/suggestions", "staff"],
+["GET", "/api/stock/purchase-requests", "staff"],
+["POST", "/api/stock/purchase-requests", "staff"],
+["POST", "/api/stock/purchase-requests/from-suggestions", "staff"],
+["POST", "/api/stock/purchase-requests/:id/decide", "staff"],
+["POST", "/api/stock/purchase-requests/:id/cancel", "staff"],
+["GET", "/api/stock/purchase-orders", "staff"],
+["POST", "/api/stock/purchase-orders", "staff"],
+["POST", "/api/stock/purchase-orders/from-requests", "staff"],
+["GET", "/api/stock/purchase-orders/:id", "staff"],
+["PUT", "/api/stock/purchase-orders/:id", "staff"],
+["POST", "/api/stock/purchase-orders/:id/approve", "staff"],
+["POST", "/api/stock/purchase-orders/:id/send", "staff"],
+["POST", "/api/stock/purchase-orders/:id/cancel", "staff"],
+["POST", "/api/stock/purchase-orders/:id/close", "staff"],
+["POST", "/api/stock/purchase-orders/:id/receive", "staff"]
 ]

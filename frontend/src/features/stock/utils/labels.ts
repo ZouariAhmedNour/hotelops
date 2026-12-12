@@ -75,6 +75,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   EXTENDED: "Prêt prolongé",
   INSPECTION_PASSED: "Contrôle conforme",
   INSPECTION_FAILED: "Contrôle non conforme",
+  APPROVED: "Validation",
+  REJECTED: "Refus",
+  SENT: "Envoi au fournisseur",
 };
 
 export const formatQty = (value: Decimal, unit?: string): string => {
@@ -207,3 +210,29 @@ export const isoDay = (offsetDays = 0): string => {
 
 export const frDay = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "—";
+
+/* ===================== PR 5 : réapprovisionnement et achats ===================== */
+
+export const PURCHASE_REQUEST_STATUS_META: Record<string, { label: string; className: string }> = {
+  PENDING: { label: "En attente", className: "bg-amber-100 text-amber-800" },
+  APPROVED: { label: "Validée", className: "bg-sky-100 text-sky-800" },
+  REJECTED: { label: "Refusée", className: "bg-red-100 text-red-700" },
+  ORDERED: { label: "Commandée", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "Annulée", className: "bg-slate-200 text-slate-600" },
+};
+
+export const PURCHASE_ORDER_STATUS_META: Record<string, { label: string; className: string }> = {
+  DRAFT: { label: "Brouillon", className: "bg-slate-100 text-slate-700" },
+  APPROVED: { label: "Validé", className: "bg-sky-100 text-sky-800" },
+  SENT: { label: "Envoyé", className: "bg-indigo-100 text-indigo-800" },
+  PARTIALLY_RECEIVED: { label: "Reçu en partie", className: "bg-amber-100 text-amber-800" },
+  RECEIVED: { label: "Reçu", className: "bg-emerald-100 text-emerald-800" },
+  CLOSED: { label: "Soldé", className: "bg-slate-200 text-slate-700" },
+  CANCELLED: { label: "Annulé", className: "bg-red-100 text-red-700" },
+};
+
+export const PURCHASE_REASON_LABELS: Record<string, string> = {
+  REORDER: "Réapprovisionnement",
+  WORK_ORDER: "Intervention",
+  OTHER: "Autre besoin",
+};

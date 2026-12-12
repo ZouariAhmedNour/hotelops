@@ -179,4 +179,40 @@ router.post('/tool-loans/:id/extend', requireStock('MOVE_STOCK'), ah(stock.exten
 router.get('/items/:id/inspections', requireStock('VIEW'), ah(stock.listInspections));
 router.post('/items/:id/inspections', requireStock('MANAGE_ITEMS'), ah(stock.createInspection));
 
+/* ===================== PR 5 : réapprovisionnement et achats ===================== */
+
+doc('get', '/purchasing/suggestions', 'Articles à réapprovisionner (stock libre + en commande + demandé ≤ seuil).');
+doc('get', '/purchase-requests', 'Demandes d’achat (filtres : statut, article, mes demandes).');
+doc('post', '/purchase-requests', 'Créer une demande d’achat.');
+doc('post', '/purchase-requests/from-suggestions', 'Créer des demandes à partir des suggestions.');
+doc('post', '/purchase-requests/{id}/decide', 'Valider ou refuser une demande (motif obligatoire pour un refus).');
+doc('post', '/purchase-requests/{id}/cancel', 'Annuler une demande (la sienne, ou toutes pour un responsable).');
+doc('get', '/purchase-orders', 'Bons de commande.');
+doc('post', '/purchase-orders', 'Créer un bon de commande brouillon.');
+doc('post', '/purchase-orders/from-requests', 'Créer un bon brouillon à partir de demandes validées.');
+doc('get', '/purchase-orders/{id}', 'Détail d’un bon : lignes, reste à recevoir, réceptions.');
+doc('put', '/purchase-orders/{id}', 'Modifier un brouillon (champ « version » obligatoire).');
+doc('post', '/purchase-orders/{id}/approve', 'Valider un brouillon (étape humaine obligatoire).');
+doc('post', '/purchase-orders/{id}/send', 'Déclarer le bon envoyé au fournisseur (après validation).');
+doc('post', '/purchase-orders/{id}/cancel', 'Annuler un bon sans réception.');
+doc('post', '/purchase-orders/{id}/close', 'Solder un bon reçu en partie.');
+doc('post', '/purchase-orders/{id}/receive', 'Réceptionner tout ou partie du bon.');
+
+router.get('/purchasing/suggestions', requireStock('MANAGE_PURCHASES'), ah(stock.purchaseSuggestions));
+router.get('/purchase-requests', requireStock('VIEW'), ah(stock.listPurchaseRequests));
+router.post('/purchase-requests', requireStock('REQUEST_PURCHASES'), ah(stock.createPurchaseRequest));
+router.post('/purchase-requests/from-suggestions', requireStock('MANAGE_PURCHASES'), ah(stock.requestsFromSuggestions));
+router.post('/purchase-requests/:id/decide', requireStock('MANAGE_PURCHASES'), ah(stock.decidePurchaseRequest));
+router.post('/purchase-requests/:id/cancel', requireStock('REQUEST_PURCHASES'), ah(stock.cancelPurchaseRequest));
+router.get('/purchase-orders', requireStock('MANAGE_PURCHASES'), ah(stock.listPurchaseOrders));
+router.post('/purchase-orders', requireStock('MANAGE_PURCHASES'), ah(stock.createPurchaseOrder));
+router.post('/purchase-orders/from-requests', requireStock('MANAGE_PURCHASES'), ah(stock.orderFromRequests));
+router.get('/purchase-orders/:id', requireStock('MANAGE_PURCHASES'), ah(stock.getPurchaseOrder));
+router.put('/purchase-orders/:id', requireStock('MANAGE_PURCHASES'), ah(stock.updatePurchaseOrder));
+router.post('/purchase-orders/:id/approve', requireStock('APPROVE_PURCHASES'), ah(stock.approvePurchaseOrder));
+router.post('/purchase-orders/:id/send', requireStock('MANAGE_PURCHASES'), ah(stock.markPurchaseOrderSent));
+router.post('/purchase-orders/:id/cancel', requireStock('MANAGE_PURCHASES'), ah(stock.cancelPurchaseOrder));
+router.post('/purchase-orders/:id/close', requireStock('MANAGE_PURCHASES'), ah(stock.closePurchaseOrder));
+router.post('/purchase-orders/:id/receive', requireStock('MANAGE_PURCHASES'), ah(stock.receivePurchaseOrder));
+
 export default router;

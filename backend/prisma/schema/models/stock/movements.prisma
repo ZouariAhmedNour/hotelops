@@ -85,6 +85,9 @@ model StockMovement {
   issuedToId    Int?
       /// PR 4 : prêt d'outil concerné
   loanId        Int?
+  /// PR 5 : bon de commande réceptionné
+  purchaseOrderId     Int?
+  purchaseOrderLineId Int?
   /// Mouvement annulé par celui-ci (une seule annulation possible)
   reversalOfId Int?     @unique
   createdAt    DateTime @default(now())
@@ -103,6 +106,8 @@ model StockMovement {
   issuedTo    User?             @relation("StockMovementIssuedTo", fields: [issuedToId], references: [id], onDelete: SetNull)
 
   loan        StockToolLoan?    @relation(fields: [loanId], references: [id], onDelete: SetNull)
+  purchaseOrder     StockPurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  purchaseOrderLine StockPurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id], onDelete: SetNull)
 
 
 
@@ -117,4 +122,6 @@ model StockMovement {
   @@index([reservationId])
   @@index([assetId, createdAt])
   @@index([loanId])
+  @@index([purchaseOrderId])
+  @@index([purchaseOrderLineId])
 }

@@ -1,0 +1,103 @@
+// =====================================================================
+// Magasin de maintenance — PR 5 : réapprovisionnement et achats.
+// Demande d'achat → bon de commande (validation humaine obligatoire)
+// → réception liée au bon (mouvements RECEIPT de la PR 2).
+// Aucun bon n'est transmis automatiquement à un fournisseur.
+// =====================================================================
+
+/// Demande d'achat : un besoin exprimé, avant toute commande.
+model StockPurchaseRequest {
+  id            Int       @id @default(autoincrement())
+  /// DA-AAAA-00001
+  number        String    @unique
+  itemId        Int
+  quantity      Decimal   @db.Decimal(12, 3)
+  neededBy      DateTime? @db.Date
+  /// REORDER (suggestion de réapprovisionnement), WORK_ORDER, OTHER
+  reason        String    @default("OTHER")
+  ticketId      Int?
+  /// Fournisseur proposé (facultatif)
+  supplierId    Int?
+  notes         String?
+  /// PENDING, APPROVED, REJECTED, ORDERED, CANCELLED
+  status        String    @default("PENDING")
+  requestedById Int?
+  decidedById   Int?
+  decidedAt     DateTime?
+  decisionNote  String?
+  /// Ligne de bon de commande qui couvre cette demande
+  orderLineId   Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  item        StockItem               @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  ticket      MaintenanceTicket?      @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  supplier    Supplier?               @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  requestedBy User?                   @relation("StockPurchaseRequestRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  decidedBy   User?                   @relation("StockPurchaseRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  orderLine   StockPurchaseOrderLine? @relation(fields: [orderLineId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([itemId, status])
+  @@index([orderLineId])
+}
+
+/// Bon de commande fournisseur.
+model StockPurchaseOrder {
+  id            Int       @id @default(autoincrement())
+  /// BC-AAAA-00001
+  number        String    @unique
+  supplierId    Int
+  /// DRAFT, APPROVED, SENT, PARTIALLY_RECEIVED, RECEIVED, CLOSED, CANCELLED
+  status        String    @default("DRAFT")
+  currency      String    @default("TND")
+  expectedAt    DateTime? @db.Date
+  notes         String?
+  /// Référence de confirmation donnée par le fournisseur
+  supplierRef   String?
+  createdById   Int?
+  approvedById  Int?
+  approvedAt    DateTime?
+  sentById      Int?
+  sentAt        DateTime?
+  closedById    Int?
+  closedAt      DateTime?
+  closeReason   String?
+  /// Verrou optimiste (modification du brouillon)
+  version       Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  supplier   Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy  User?                    @relation("StockPurchaseOrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy User?                    @relation("StockPurchaseOrderApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  sentBy     User?                    @relation("StockPurchaseOrderSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+  closedBy   User?                    @relation("StockPurchaseOrderClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  lines      StockPurchaseOrderLine[]
+  movements  StockMovement[]
+
+  @@index([status, createdAt])
+  @@index([supplierId, status])
+}
+
+/// Ligne d'un bon de commande.
+model StockPurchaseOrderLine {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  itemId      Int
+  quantity    Decimal  @db.Decimal(12, 3)
+  /// Quantité déjà réceptionnée (mise à jour par les mouvements RECEIPT)
+  receivedQty Decimal  @default(0) @db.Decimal(12, 3)
+  unitPrice   Decimal? @db.Decimal(12, 2)
+  supplierRef String?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  order     StockPurchaseOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item      StockItem              @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  requests  StockPurchaseRequest[]
+  movements StockMovement[]
+
+  @@index([orderId])
+  @@index([itemId])
+}

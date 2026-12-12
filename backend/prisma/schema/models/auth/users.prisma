@@ -58,6 +58,12 @@ model User {
   toolLoansLent              StockToolLoan[]       @relation("StockToolLoanLentBy")
   toolLoansReceived          StockToolLoan[]       @relation("StockToolLoanReceivedBy")
   toolInspections            StockToolInspection[] @relation("StockToolInspectionBy")
+  purchaseRequestsRequested  StockPurchaseRequest[] @relation("StockPurchaseRequestRequestedBy")
+  purchaseRequestsDecided    StockPurchaseRequest[] @relation("StockPurchaseRequestDecidedBy")
+  purchaseOrdersCreated      StockPurchaseOrder[]   @relation("StockPurchaseOrderCreatedBy")
+  purchaseOrdersApproved     StockPurchaseOrder[]   @relation("StockPurchaseOrderApprovedBy")
+  purchaseOrdersSent         StockPurchaseOrder[]   @relation("StockPurchaseOrderSentBy")
+  purchaseOrdersClosed       StockPurchaseOrder[]   @relation("StockPurchaseOrderClosedBy")
 
   // index ajoutes (perf) : filtres / jointures frequents
   @@index([roleId])
