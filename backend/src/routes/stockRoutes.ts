@@ -26,7 +26,7 @@ import {
 } from '../validators/stockValidators';
 const router = Router();
 
-for (const param of ['id', 'supplierId', 'assetId', 'documentId', 'binId']) {
+for (const param of ['id', 'supplierId', 'assetId', 'documentId', 'binId', 'equivalentId']) {
   router.param(param, numericIdParam);
 }
 
@@ -131,4 +131,28 @@ router.post('/movements/adjust', requireStock('ADJUST_STOCK'), ah(stock.adjust))
 router.post('/movements/scrap', requireStock('ADJUST_STOCK'), ah(stock.scrap));
 router.post('/movements/:id/reverse', requireStock('ADJUST_STOCK'), ah(stock.reverseMovement));
 router.get('/movements/:id', requireStock('VIEW'), ah(stock.getMovement));
+/* ===================== PR 3 : pièces des ordres de travail ===================== */
+
+doc('get', '/tickets/lookup', 'Retrouver un ticket par son numéro (?number=TKT-000001).');
+doc('get', '/tickets/{id}/parts', 'Pièces d’un ticket : réservations, mouvements, consommation, coût.');
+doc('post', '/tickets/{id}/parts/close', 'Clôturer les pièces d’un ticket (libère les réservations non remises).');
+doc('get', '/reservations', 'Réservations (filtre ACTIVE = à préparer).');
+doc('post', '/reservations', 'Réserver des pièces pour un ticket.');
+doc('post', '/reservations/{id}/cancel', 'Annuler une réservation (motif obligatoire).');
+doc('get', '/items/{id}/equivalents', 'Articles équivalents validés, avec leur stock libre.');
+doc('post', '/items/{id}/equivalents', 'Déclarer un article équivalent.');
+doc('delete', '/items/{id}/equivalents/{equivalentId}', 'Retirer une équivalence.');
+doc('get', '/reports/asset-costs', 'Coût des pièces par équipement sur une période.');
+
+router.get('/tickets/lookup', requireStock('VIEW'), ah(stock.lookupTicket));
+router.get('/tickets/:id/parts', requireStock('VIEW'), ah(stock.ticketParts));
+router.post('/tickets/:id/parts/close', requireStock('ISSUE_STOCK'), ah(stock.closeTicketParts));
+router.get('/reservations', requireStock('VIEW'), ah(stock.listReservations));
+router.post('/reservations', requireStock('RESERVE_STOCK'), ah(stock.createReservation));
+router.post('/reservations/:id/cancel', requireStock('RESERVE_STOCK'), ah(stock.cancelReservation));
+router.get('/items/:id/equivalents', requireStock('VIEW'), ah(stock.listEquivalents));
+router.post('/items/:id/equivalents', requireStock('MANAGE_ITEMS'), ah(stock.addEquivalent));
+router.delete('/items/:id/equivalents/:equivalentId', requireStock('MANAGE_ITEMS'), ah(stock.removeEquivalent));
+router.get('/reports/asset-costs', requireStock('VIEW_COSTS'), ah(stock.assetCosts));
+
 export default router;

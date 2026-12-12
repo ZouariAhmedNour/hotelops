@@ -71,6 +71,8 @@ model MaintenanceTicket {
   events       MaintenanceTicketEvent[]
   materials    MaintenanceInterventionMaterial[]
   stockMovements StockMovement[]
+  stockReservations StockReservation[]
+
   ticketAssets MaintenanceTicketAsset[]
 
   riskAssessment MaintenanceTicketRiskAssessment?

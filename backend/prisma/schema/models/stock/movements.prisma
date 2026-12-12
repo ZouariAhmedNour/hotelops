@@ -77,6 +77,10 @@ model StockMovement {
   supplierId   Int?
   ticketId     Int?
   userId       Int?
+/// PR 3 : réservation servie, équipement concerné, technicien qui a reçu les pièces
+  reservationId Int?
+  assetId       Int?
+  issuedToId    Int?
   /// Mouvement annulé par celui-ci (une seule annulation possible)
   reversalOfId Int?     @unique
   createdAt    DateTime @default(now())
@@ -90,6 +94,9 @@ model StockMovement {
   user       User?              @relation("StockMovementUser", fields: [userId], references: [id], onDelete: SetNull)
   reversalOf StockMovement?     @relation("StockMovementReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
   reversedBy StockMovement?     @relation("StockMovementReversal")
+  reservation StockReservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  asset       MaintenanceAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  issuedTo    User?             @relation("StockMovementIssuedTo", fields: [issuedToId], references: [id], onDelete: SetNull)
 
   @@index([itemId, createdAt])
   @@index([type, createdAt])
@@ -99,4 +106,6 @@ model StockMovement {
   @@index([fromBinId])
   @@index([toBinId])
   @@index([userId])
+  @@index([reservationId])
+  @@index([assetId, createdAt])
 }

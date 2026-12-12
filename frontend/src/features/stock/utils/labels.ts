@@ -67,6 +67,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PHOTO_REMOVED: "Photo supprimée",
   DOCUMENT_ADDED: "Document ajouté",
   DOCUMENT_REMOVED: "Document supprimé",
+  CANCELLED: "Annulation",
+  CLOSED: "Clôture",
+  EQUIVALENT_ADDED: "Équivalence ajoutée",
+  EQUIVALENT_REMOVED: "Équivalence retirée",
 };
 
 export const formatQty = (value: Decimal, unit?: string): string => {
@@ -150,4 +154,14 @@ export const lotLabel = (lot: { lotNumber: string | null; serialNumber: string |
 export const movementSign = (movement: { fromBinLabel: string | null; toBinLabel: string | null; type: string }): "+" | "−" | "⇄" => {
   if (movement.fromBinLabel && movement.toBinLabel) return "⇄";
   return movement.toBinLabel ? "+" : "−";
+};
+
+/* ===================== PR 3 : pièces des ordres de travail ===================== */
+
+export const RESERVATION_STATUS_META: Record<string, { label: string; className: string }> = {
+  OPEN: { label: "À préparer", className: "bg-sky-100 text-sky-800" },
+  PARTIAL: { label: "Remise en partie", className: "bg-amber-100 text-amber-800" },
+  FULFILLED: { label: "Remise", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "Annulée", className: "bg-slate-200 text-slate-600" },
+  CLOSED: { label: "Clôturée", className: "bg-slate-200 text-slate-700" },
 };

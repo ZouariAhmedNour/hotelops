@@ -142,6 +142,9 @@ model StockItem {
   lots             StockLot[]
   balances         StockBalance[]
   movements        StockMovement[]
+  reservations     StockReservation[]
+  equivalents      StockItemEquivalent[] @relation("StockEquivalentFrom")
+  equivalentOf     StockItemEquivalent[] @relation("StockEquivalentTo")
 
   @@index([categoryId])
   @@index([type, status])

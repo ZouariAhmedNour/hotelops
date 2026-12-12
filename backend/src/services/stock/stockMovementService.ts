@@ -68,6 +68,9 @@ const movementSelect = {
   ticket: { select: { id: true, ticketNumber: true, title: true } },
   user: { select: { id: true, firstName: true, lastName: true } },
   reversedBy: { select: { id: true, createdAt: true } },
+  reservationId: true,
+  asset: { select: { id: true, name: true, code: true } },
+  issuedTo: { select: { id: true, firstName: true, lastName: true } },
 } satisfies Prisma.StockMovementSelect;
 
 type BinRow = { code: string; zone: string | null; rack: string | null; shelf: string | null; bin: string | null; warehouse: { name: string } };
@@ -196,6 +199,37 @@ async function run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   }
 }
 
+/* -------------------------- Réservations (PR 3) ------------------------- */
+
+/** Verrouille la fiche article : sérialise réservations et sorties libres d'un même article. */
+async function lockItem(tx: Tx, itemId: number) {
+  await tx.$queryRaw`SELECT "id" FROM "StockItem" WHERE "id" = ${itemId} FOR UPDATE`;
+}
+
+/** Quantité réservée et pas encore remise (réservations ouvertes). */
+async function reservedOutstanding(tx: Tx, itemId: number): Promise<Dec> {
+  const rows = await tx.$queryRaw<{ qty: Dec | null }[]>`
+    SELECT COALESCE(SUM("quantity" - "issuedQty"), 0) AS qty
+    FROM "StockReservation"
+    WHERE "itemId" = ${itemId} AND "status" IN ('OPEN', 'PARTIAL')`;
+  return dec(rows[0]?.qty ?? 0);
+}
+
+/** Disponible utilisable (hors quarantaine et lots périmés) moins les réservations ouvertes. */
+async function freeQuantity(tx: Tx, itemId: number) {
+  const available = await tx.stockBalance.aggregate({
+    where: {
+      itemId,
+      status: 'AVAILABLE',
+      OR: [{ lotId: null }, { lot: { expiresAt: null } }, { lot: { expiresAt: { gte: todayUtc() } } }],
+    },
+    _sum: { quantity: true },
+  });
+  const usable = dec(available._sum.quantity ?? 0);
+  const reserved = await reservedOutstanding(tx, itemId);
+  return { usable, reserved, free: usable.minus(reserved) };
+}
+
 /* ------------------------------ Réception ----------------------------- */
 
 export async function receive(input: ReceiptInput, userId: number | null) {
@@ -288,6 +322,7 @@ export async function receive(input: ReceiptInput, userId: number | null) {
 
 export async function issue(input: IssueInput, userId: number | null) {
   const id = await run(async (tx) => {
+    await lockItem(tx, input.itemId);
     const item = await loadItem(tx, input.itemId);
     checkQuantity(item, input.quantity);
     const bin = await loadBin(tx, input.binId, { allowInactive: true });
@@ -295,9 +330,44 @@ export async function issue(input: IssueInput, userId: number | null) {
     if (lot && isExpired(lot.expiresAt)) {
       throw unprocessable(`Lot ${lot.lotNumber ?? lot.serialNumber} périmé : il ne peut pas être utilisé (rebut)`);
     }
-    const ticketId = await resolveTicket(tx, input.ticketNumber);
-    if (input.reason === 'WORK_ORDER' && !ticketId) throw unprocessable('Indiquez le numéro du ticket d’intervention');
     const quantity = dec(input.quantity);
+
+    let ticketId: number | null;
+    let assetId: number | null = null;
+    let issuedToId: number | null = input.issuedToId ?? null;
+    if (input.reservationId) {
+      // Remise d'une réservation : la pièce était déjà bloquée pour ce ticket.
+      const reservation = await tx.stockReservation.findUnique({ where: { id: input.reservationId } });
+      if (!reservation || reservation.itemId !== item.id) throw notFound('Réservation introuvable pour cet article');
+      if (reservation.status !== 'OPEN' && reservation.status !== 'PARTIAL') {
+        throw unprocessable('Cette réservation est déjà soldée, annulée ou clôturée');
+      }
+      const outstanding = dec(reservation.quantity).minus(reservation.issuedQty);
+      if (quantity.greaterThan(outstanding)) {
+        throw unprocessable(`Il ne reste que ${fmt(outstanding)} à remettre sur cette réservation`);
+      }
+      ticketId = reservation.ticketId;
+      assetId = reservation.assetId;
+      issuedToId = issuedToId ?? reservation.requestedById;
+      const issued = dec(reservation.issuedQty).plus(quantity);
+      await tx.stockReservation.update({
+        where: { id: reservation.id },
+        data: { issuedQty: issued, status: issued.greaterThanOrEqualTo(reservation.quantity) ? 'FULFILLED' : 'PARTIAL' },
+      });
+    } else {
+      ticketId = await resolveTicket(tx, input.ticketNumber);
+      if (input.reason === 'WORK_ORDER' && !ticketId) throw unprocessable('Indiquez le numéro du ticket d’intervention');
+      // Sortie libre : elle ne doit pas prendre des pièces réservées pour d'autres tickets.
+      const { free } = await freeQuantity(tx, item.id);
+      if (quantity.greaterThan(free)) {
+        throw conflict(`Stock non réservé insuffisant : ${fmt(free.isNegative() ? 0 : free)} libre, le reste est réservé pour des tickets`);
+      }
+    }
+    if (issuedToId) {
+      const receiver = await tx.user.findUnique({ where: { id: issuedToId }, select: { id: true } });
+      if (!receiver) throw notFound('Technicien destinataire introuvable');
+    }
+
     await removeFromBucket(tx, { itemId: item.id, binId: bin.id, lotId: lot?.id ?? null, status: 'AVAILABLE' }, quantity, `dans ${bin.label}`);
     const movement = await tx.stockMovement.create({
       data: {
@@ -310,6 +380,9 @@ export async function issue(input: IssueInput, userId: number | null) {
         unitCost: lot?.unitCost ?? item.unitCost,
         reason: input.reason,
         ticketId,
+        reservationId: input.reservationId ?? null,
+        assetId,
+        issuedToId,
         notes: input.notes ?? null,
         userId,
       },
@@ -330,7 +403,14 @@ export async function returnToStock(input: ReturnInput, userId: number | null) {
       const inStock = await tx.stockBalance.aggregate({ where: { lotId: lot.id }, _sum: { quantity: true } });
       if (Number(inStock._sum.quantity ?? 0) > 0) throw conflict(`Le n° de série ${lot.serialNumber} est déjà en stock`);
     }
-    const ticketId = await resolveTicket(tx, input.ticketNumber);
+    let ticketId = await resolveTicket(tx, input.ticketNumber);
+    let assetId: number | null = null;
+    if (input.reservationId) {
+      const reservation = await tx.stockReservation.findUnique({ where: { id: input.reservationId } });
+      if (!reservation || reservation.itemId !== item.id) throw notFound('Réservation introuvable pour cet article');
+      ticketId = reservation.ticketId;
+      assetId = reservation.assetId;
+    }
     const status = input.condition === 'GOOD' ? 'AVAILABLE' : 'QUARANTINE';
     const quantity = dec(input.quantity);
     await addToBucket(tx, { itemId: item.id, binId: bin.id, lotId: lot?.id ?? null, status }, quantity);
@@ -345,6 +425,8 @@ export async function returnToStock(input: ReturnInput, userId: number | null) {
         unitCost: lot?.unitCost ?? item.unitCost,
         reason: input.condition,
         ticketId,
+        reservationId: input.reservationId ?? null,
+        assetId,
         notes: input.notes ?? null,
         userId,
       },
@@ -516,6 +598,7 @@ export async function reverse(movementId: number, notes: string, userId: number 
     if (!original) throw notFound('Mouvement introuvable');
     if (original.type === 'REVERSAL') throw unprocessable('Une annulation ne s’annule pas : enregistrez un nouveau mouvement');
     if (original.reversedBy) throw conflict('Ce mouvement a déjà été annulé');
+    await lockItem(tx, original.itemId);
     await loadItem(tx, original.itemId);
     const quantity = dec(original.quantity);
     if (original.toBinId && original.toStatus) {
@@ -530,6 +613,18 @@ export async function reverse(movementId: number, notes: string, userId: number 
     if (original.fromBinId && original.fromStatus) {
       await loadBin(tx, original.fromBinId);
       await addToBucket(tx, { itemId: original.itemId, binId: original.fromBinId, lotId: original.lotId, status: original.fromStatus }, quantity);
+    }
+    // Annuler une remise rouvre la réservation correspondante.
+    if (original.type === 'ISSUE' && original.reservationId) {
+      const reservation = await tx.stockReservation.findUnique({ where: { id: original.reservationId } });
+      if (reservation) {
+        const issued = Prisma.Decimal.max(dec(0), dec(reservation.issuedQty).minus(quantity));
+        const reopen = ['OPEN', 'PARTIAL', 'FULFILLED'].includes(reservation.status);
+        await tx.stockReservation.update({
+          where: { id: reservation.id },
+          data: { issuedQty: issued, ...(reopen ? { status: issued.isZero() ? 'OPEN' : 'PARTIAL' } : {}) },
+        });
+      }
     }
     const movement = await tx.stockMovement.create({
       data: {
@@ -547,6 +642,9 @@ export async function reverse(movementId: number, notes: string, userId: number 
         supplierId: original.supplierId,
         ticketId: original.ticketId,
         reversalOfId: original.id,
+        reservationId: original.reservationId,
+        assetId: original.assetId,
+        issuedToId: original.issuedToId,
         userId,
       },
       select: { id: true },
@@ -654,10 +752,17 @@ export async function getItemStock(itemId: number) {
   });
 
   const availableNum = available.toNumber();
+  const reservedNum = (await reservedOutstanding(prisma, itemId)).toNumber();
   return {
     itemId,
     unit: item.unit,
-    totals: { available: availableNum, quarantine: quarantined.toNumber(), total: available.plus(quarantined).toNumber() },
+    totals: {
+      available: availableNum,
+      quarantine: quarantined.toNumber(),
+      total: available.plus(quarantined).toNumber(),
+      reserved: reservedNum,
+      free: Math.max(0, availableNum - reservedNum),
+    },
     alerts: {
       belowReorderPoint: item.isStocked && item.reorderPoint !== null && availableNum <= Number(item.reorderPoint),
       belowMin: item.isStocked && item.minQty !== null && availableNum < Number(item.minQty),
@@ -727,3 +832,6 @@ export async function quantityOnHand(where: Prisma.StockBalanceWhereInput): Prom
   const result = await prisma.stockBalance.aggregate({ where, _sum: { quantity: true } });
   return Number(result._sum.quantity ?? 0);
 }
+
+/* Utilitaires partagés avec le service des ordres de travail (PR 3) */
+export { binSelect, movementSelect, presentMovement, run, loadItem, checkQuantity, isExpired, dec, freeQuantity, lockItem };

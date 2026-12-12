@@ -1,0 +1,54 @@
+// =====================================================================
+// Magasin de maintenance — PR 3 : pièces liées aux ordres de travail.
+// =====================================================================
+
+/// Pièces réservées pour un ticket : bloquées pour les autres sorties.
+model StockReservation {
+  id            Int       @id @default(autoincrement())
+  ticketId      Int
+  itemId        Int
+  /// Équipement sur lequel la pièce sera utilisée (coût par équipement)
+  assetId       Int?
+  quantity      Decimal   @db.Decimal(12, 3)
+  /// Quantité déjà remise au technicien
+  issuedQty     Decimal   @default(0) @db.Decimal(12, 3)
+  /// OPEN, PARTIAL, FULFILLED, CANCELLED, CLOSED
+  status        String    @default("OPEN")
+  neededBy      DateTime? @db.Date
+  notes         String?
+  requestedById Int?
+  closedById    Int?
+  closedAt      DateTime?
+  closeReason   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  ticket      MaintenanceTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  item        StockItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  asset       MaintenanceAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  requestedBy User?             @relation("StockReservationRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  closedBy    User?             @relation("StockReservationClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  movements   StockMovement[]
+
+  @@index([ticketId])
+  @@index([itemId, status])
+  @@index([status, createdAt])
+  @@index([assetId])
+}
+
+/// « equivalent » peut remplacer « item » (validé par un responsable).
+model StockItemEquivalent {
+  id            Int      @id @default(autoincrement())
+  itemId        Int
+  equivalentId  Int
+  notes         String?
+  validatedById Int?
+  createdAt     DateTime @default(now())
+
+  item        StockItem @relation("StockEquivalentFrom", fields: [itemId], references: [id], onDelete: Cascade)
+  equivalent  StockItem @relation("StockEquivalentTo", fields: [equivalentId], references: [id], onDelete: Cascade)
+  validatedBy User?     @relation("StockEquivalentValidatedBy", fields: [validatedById], references: [id], onDelete: SetNull)
+
+  @@unique([itemId, equivalentId])
+  @@index([equivalentId])
+}
