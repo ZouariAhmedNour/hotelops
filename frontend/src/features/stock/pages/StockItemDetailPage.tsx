@@ -13,7 +13,8 @@ import { CriticalityPill, Feedback, StatusPill } from "../components/Pills";
 import { ItemAssetsCard, ItemDocumentsCard, ItemPhotosCard, ItemSuppliersCard } from "../components/ItemRelationsCards";
 import ItemStockCard from "../components/ItemStockCard";
 import ItemEquivalentsCard from "../components/ItemEquivalentsCard";
-import { AUDIT_ACTION_LABELS, ITEM_TYPE_LABELS, UNIT_LABELS, formatDate, formatPrice, formatQty, personName } from "../utils/labels";
+import ItemToolCard from "../components/ItemToolCard";
+import { AUDIT_ACTION_LABELS, ITEM_TYPE_LABELS, TOOL_TYPES, UNIT_LABELS, formatDate, formatPrice, formatQty, personName } from "../utils/labels";
 import type { AuditEvent, StockItemDetail } from "../types/stock.types";
 
 const Field = ({ label, value }: { label: string; value: ReactNode }) => (
@@ -161,6 +162,7 @@ const StockItemDetailPage = () => {
           <ItemSuppliersCard item={item} canEdit={canEdit} canSeeCosts={can("VIEW_COSTS")} onChange={onChange} onError={onError} />
           <ItemAssetsCard item={item} canEdit={canEdit} onChange={onChange} onError={onError} />
           <ItemEquivalentsCard item={item} canEdit={canEdit} onError={onError} />
+          {TOOL_TYPES.includes(item.type) && <ItemToolCard item={item} can={can} onMessage={setMessage} />}
         </div>
 
         <div className="space-y-6">

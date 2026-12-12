@@ -72,6 +72,7 @@ model MaintenanceTicket {
   materials    MaintenanceInterventionMaterial[]
   stockMovements StockMovement[]
   stockReservations StockReservation[]
+  toolLoans         StockToolLoan[]
 
   ticketAssets MaintenanceTicketAsset[]
 

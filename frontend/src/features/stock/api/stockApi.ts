@@ -18,6 +18,10 @@ import type {
   StockEquivalent,
   StockReservation,
   TicketParts,
+  Borrower,
+  ToolInspection,
+  ToolLoan,
+  ToolOverview,
 } from "../types/stock.types";
 
 const BASE = "/stock";
@@ -174,6 +178,41 @@ export const stockApi = {
     data<StockEquivalent[]>(apiClient.delete(`${BASE}/items/${itemId}/equivalents/${equivalentId}`)),
   assetCosts: (params: { from?: string; to?: string }) =>
     data<AssetCostRow[]>(apiClient.get(`${BASE}/reports/asset-costs`, { params: clean(params) })),
+
+  /* Outillage */
+  listTools: () => data<ToolOverview[]>(apiClient.get(`${BASE}/tools`)),
+  dueInspections: () => data<ToolInspection[]>(apiClient.get(`${BASE}/tools/inspections/due`)),
+  listBorrowers: () => data<Borrower[]>(apiClient.get(`${BASE}/tools/borrowers`)),
+  listLoans: (filters: { status?: string; itemId?: number; mine?: boolean; page?: number; limit?: number }) =>
+    data<Paginated<ToolLoan>>(apiClient.get(`${BASE}/tool-loans`, { params: clean(filters) })),
+  lendTool: (payload: {
+    itemId: number;
+    binId: number;
+    lotId?: number | null;
+    quantity: number;
+    borrowerId: number;
+    dueAt: string;
+    ticketNumber?: string | null;
+    notes?: string | null;
+  }) => data<ToolLoan>(apiClient.post(`${BASE}/tool-loans`, payload)),
+  returnTool: (id: number, payload: { binId: number; condition: "GOOD" | "DAMAGED"; notes?: string | null }) =>
+    data<ToolLoan>(apiClient.post(`${BASE}/tool-loans/${id}/return`, payload)),
+  declareToolLost: (id: number, notes: string) => data<ToolLoan>(apiClient.post(`${BASE}/tool-loans/${id}/lost`, { notes })),
+  extendLoan: (id: number, dueAt: string) => data<ToolLoan>(apiClient.post(`${BASE}/tool-loans/${id}/extend`, { dueAt })),
+  listInspections: (itemId: number) => data<ToolInspection[]>(apiClient.get(`${BASE}/items/${itemId}/inspections`)),
+  createInspection: (
+    itemId: number,
+    payload: {
+      lotId?: number | null;
+      type: string;
+      performedAt: string;
+      result: "PASS" | "FAIL";
+      nextDueAt?: string | null;
+      provider?: string | null;
+      certificateRef?: string | null;
+      notes?: string | null;
+    },
+  ) => data<ToolInspection[]>(apiClient.post(`${BASE}/items/${itemId}/inspections`, payload)),
 
   audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
     data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),

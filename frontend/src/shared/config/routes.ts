@@ -22,6 +22,7 @@ export const ROUTES = {
   STOCK_WORK_ORDERS: "/stocks/work-orders",
   STOCK_TICKET_PARTS: "/stocks/tickets/:ticketId",
   STOCK_ASSET_COSTS: "/stocks/asset-costs",
+  STOCK_TOOLS: "/stocks/tools",
   FINANCE: "/finance",
   REPORTS: "/reports",
 

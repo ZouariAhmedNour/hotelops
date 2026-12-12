@@ -11,6 +11,7 @@ import * as settingsService from '../services/stock/stockSettingsService';
 import { listAudit } from '../services/stock/stockAuditService';
 import * as movementService from '../services/stock/stockMovementService';
 import * as workOrderService from '../services/stock/stockWorkOrderService';
+import * as toolService from '../services/stock/stockToolService';
 import {
   addCompatibleAssetSchema,
   auditQuerySchema,
@@ -44,6 +45,12 @@ import {
   createReservationSchema,
   listReservationsQuerySchema,
   ticketLookupQuerySchema,
+  createInspectionSchema,
+  extendLoanSchema,
+  lendToolSchema,
+  listLoansQuerySchema,
+  lostToolSchema,
+  returnToolSchema,
 } from '../validators/stockValidators';
 import {
   DEFAULT_CURRENCY,
@@ -391,4 +398,55 @@ export async function removeEquivalent(req: AuthRequest, res: Response): Promise
 export async function assetCosts(req: AuthRequest, res: Response): Promise<void> {
   const query = parseQuery(assetCostsQuerySchema, req.query);
   success(res, await workOrderService.assetCosts(query));
+}
+
+/* ===================== PR 4 : outillage ===================== */
+
+/** Les responsables gèrent les prêts de tout le monde ; un technicien, les siens. */
+const managesAllLoans = (req: AuthRequest) => hasStockCapability(req.user?.roleCode, 'MOVE_STOCK');
+
+export async function listTools(_req: AuthRequest, res: Response): Promise<void> {
+  success(res, await toolService.listTools());
+}
+
+export async function dueInspections(_req: AuthRequest, res: Response): Promise<void> {
+  success(res, await toolService.dueInspections());
+}
+
+export async function listBorrowers(_req: AuthRequest, res: Response): Promise<void> {
+  success(res, await toolService.listBorrowers());
+}
+
+export async function listLoans(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(listLoansQuerySchema, req.query);
+  success(res, await toolService.listLoans(query, currentUserId(req)));
+}
+
+export async function lendTool(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(lendToolSchema, req.body);
+  success(res, await toolService.lend(data, currentUserId(req), managesAllLoans(req)), 'Outil prêté', 201);
+}
+
+export async function returnTool(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(returnToolSchema, req.body);
+  success(res, await toolService.returnLoan(parseId(req.params.id), data, currentUserId(req), managesAllLoans(req)), 'Outil rendu');
+}
+
+export async function declareToolLost(req: AuthRequest, res: Response): Promise<void> {
+  const { notes } = parseBody(lostToolSchema, req.body);
+  success(res, await toolService.declareLost(parseId(req.params.id), notes, currentUserId(req)), 'Outil déclaré perdu');
+}
+
+export async function extendLoan(req: AuthRequest, res: Response): Promise<void> {
+  const { dueAt } = parseBody(extendLoanSchema, req.body);
+  success(res, await toolService.extendLoan(parseId(req.params.id), dueAt, currentUserId(req)), 'Prêt prolongé');
+}
+
+export async function listInspections(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await toolService.listInspections(parseId(req.params.id)));
+}
+
+export async function createInspection(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(createInspectionSchema, req.body);
+  success(res, await toolService.createInspection(parseId(req.params.id), data, currentUserId(req)), 'Contrôle enregistré', 201);
 }

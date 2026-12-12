@@ -23,6 +23,8 @@ model StockLot {
   supplier  Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   balances  StockBalance[]
   movements StockMovement[]
+  toolLoans       StockToolLoan[]
+  toolInspections StockToolInspection[]
 
   @@unique([itemId, lotNumber])
   @@unique([itemId, serialNumber])
@@ -81,6 +83,8 @@ model StockMovement {
   reservationId Int?
   assetId       Int?
   issuedToId    Int?
+      /// PR 4 : prêt d'outil concerné
+  loanId        Int?
   /// Mouvement annulé par celui-ci (une seule annulation possible)
   reversalOfId Int?     @unique
   createdAt    DateTime @default(now())
@@ -98,6 +102,10 @@ model StockMovement {
   asset       MaintenanceAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
   issuedTo    User?             @relation("StockMovementIssuedTo", fields: [issuedToId], references: [id], onDelete: SetNull)
 
+  loan        StockToolLoan?    @relation(fields: [loanId], references: [id], onDelete: SetNull)
+
+
+
   @@index([itemId, createdAt])
   @@index([type, createdAt])
   @@index([createdAt])
@@ -108,4 +116,5 @@ model StockMovement {
   @@index([userId])
   @@index([reservationId])
   @@index([assetId, createdAt])
+  @@index([loanId])
 }
