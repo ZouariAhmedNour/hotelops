@@ -79,6 +79,13 @@ const ItemStockCard = ({ item, meta, can, onMessage }: Props) => {
                 <p className="text-3xl font-semibold text-orange-700">{formatQty(stock.totals.quarantine, item.unit)}</p>
               </div>
             )}
+            {stock.totals.reserved > 0 && (
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">Réservé (tickets)</p>
+                <p className="text-3xl font-semibold text-sky-700">{formatQty(stock.totals.reserved, item.unit)}</p>
+                <p className="text-xs text-slate-500">Libre : {formatQty(stock.totals.free, item.unit)}</p>
+              </div>
+            )}
           </div>
         </div>
         {actions.length > 0 && (

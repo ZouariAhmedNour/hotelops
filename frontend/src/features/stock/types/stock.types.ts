@@ -10,7 +10,8 @@ export type StockCapability =
   | "VIEW_AUDIT"
   | "ISSUE_STOCK"
   | "MOVE_STOCK"
-  | "ADJUST_STOCK";
+  | "ADJUST_STOCK"
+  | "RESERVE_STOCK";
 
 export interface StockMeta {
   capabilities: StockCapability[];
@@ -258,12 +259,15 @@ export interface StockMovement {
   ticket: { id: number; ticketNumber: string; title: string } | null;
   user: PersonRef | null;
   reversedBy: { id: number; createdAt: string } | null;
+  reservationId?: number | null;
+  asset?: { id: number; name: string; code: string } | null;
+  issuedTo?: PersonRef | null;
 }
 
 export interface ItemStock {
   itemId: number;
   unit: string;
-  totals: { available: number; quarantine: number; total: number };
+  totals: { available: number; quarantine: number; total: number; reserved: number; free: number };
   alerts: { belowReorderPoint: boolean; belowMin: boolean; aboveMax: boolean; expiredLots: number; expiringSoonLots: number };
   balances: StockBalanceRow[];
   recentMovements: StockMovement[];
@@ -283,4 +287,72 @@ export interface ReceiptLinePayload {
   expiresAt?: string | null;
   serialNumbers?: string[];
   unitCost?: number | null;
+}
+
+/* ===================== PR 3 : pièces des ordres de travail ===================== */
+
+export type ReservationStatus = "OPEN" | "PARTIAL" | "FULFILLED" | "CANCELLED" | "CLOSED";
+
+export interface StockReservation {
+  id: number;
+  quantity: Decimal;
+  issuedQty: Decimal;
+  outstanding: number;
+  status: ReservationStatus;
+  neededBy: string | null;
+  notes: string | null;
+  closeReason: string | null;
+  closedAt: string | null;
+  createdAt: string;
+  ticket: { id: number; ticketNumber: string; title: string };
+  item: { id: number; sku: string; name: string; unit: string; isLotTracked: boolean; isSerialized: boolean };
+  asset: { id: number; name: string; code: string } | null;
+  requestedBy: PersonRef | null;
+  closedBy: PersonRef | null;
+}
+
+export interface TicketConsumption {
+  item: { id: number; sku: string; name: string; unit: string };
+  issued: number;
+  returned: number;
+  net: number;
+  cost: number | null;
+}
+
+export interface TicketParts {
+  ticket: {
+    id: number;
+    ticketNumber: string;
+    title: string;
+    locationId: number;
+    location: { id: number; name: string; code: string } | null;
+  };
+  reservations: StockReservation[];
+  movements: StockMovement[];
+  consumption: TicketConsumption[];
+  totalCost: number | null;
+}
+
+export interface StockEquivalent {
+  id: number;
+  notes: string | null;
+  createdAt: string;
+  validatedBy: PersonRef | null;
+  equivalent: { id: number; sku: string; name: string; unit: string; archivedAt: string | null };
+  free: number;
+}
+
+export interface AssetCostRow {
+  asset: { id: number; name: string; code: string; category: string | null };
+  cost: number;
+  tickets: number;
+  movements: number;
+}
+
+/** Article minimal choisi dans une recherche. */
+export interface PickedItem {
+  id: number;
+  sku: string;
+  name: string;
+  unit: string;
 }

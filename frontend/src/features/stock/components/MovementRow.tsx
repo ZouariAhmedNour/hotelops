@@ -36,6 +36,8 @@ export const MovementDetails = ({ movement, showItem = false }: { movement: Stoc
             : REASON_LABELS[movement.reason] ?? movement.reason
           : null,
         movement.ticket ? `Ticket ${movement.ticket.ticketNumber}` : null,
+        movement.asset ? `Équipement ${movement.asset.name}` : null,
+        movement.issuedTo ? `remis à ${personName(movement.issuedTo)}` : null,
         movement.supplier ? movement.supplier.name : null,
         movement.reference,
       ]

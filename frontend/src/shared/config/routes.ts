@@ -19,6 +19,9 @@ export const ROUTES = {
   STOCK_CATEGORIES: "/stocks/categories",
   STOCK_MOVEMENTS: "/stocks/movements",
   STOCK_RECEIPT: "/stocks/receipt",
+  STOCK_WORK_ORDERS: "/stocks/work-orders",
+  STOCK_TICKET_PARTS: "/stocks/tickets/:ticketId",
+  STOCK_ASSET_COSTS: "/stocks/asset-costs",
   FINANCE: "/finance",
   REPORTS: "/reports",
 

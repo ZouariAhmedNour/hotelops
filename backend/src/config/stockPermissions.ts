@@ -26,6 +26,8 @@ export const STOCK_CAPABILITIES = {
   MOVE_STOCK: ['ADMIN', 'CHEF_MAINT'],
   /** Ajuster après comptage, rebuter, annuler un mouvement. */
   ADJUST_STOCK: ['ADMIN', 'CHEF_MAINT'],
+  /** Réserver des pièces sur un ticket (techniciens compris). */
+  RESERVE_STOCK: ['ADMIN', 'CHEF_MAINT', 'MAINTENANCE_AGENT', 'MAINTENANCE'],
 } as const;
 
 export type StockCapability = keyof typeof STOCK_CAPABILITIES;

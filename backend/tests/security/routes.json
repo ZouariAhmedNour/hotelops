@@ -186,5 +186,15 @@
 ["POST", "/api/stock/movements/quarantine", "staff"],
 ["POST", "/api/stock/movements/release", "staff"],
 ["POST", "/api/stock/movements/scrap", "staff"],
-["POST", "/api/stock/movements/:id/reverse", "staff"]
+["POST", "/api/stock/movements/:id/reverse", "staff"],
+["GET", "/api/stock/tickets/lookup", "staff"],
+["GET", "/api/stock/tickets/:id/parts", "staff"],
+["POST", "/api/stock/tickets/:id/parts/close", "staff"],
+["GET", "/api/stock/reservations", "staff"],
+["POST", "/api/stock/reservations", "staff"],
+["POST", "/api/stock/reservations/:id/cancel", "staff"],
+["GET", "/api/stock/items/:id/equivalents", "staff"],
+["POST", "/api/stock/items/:id/equivalents", "staff"],
+["DELETE", "/api/stock/items/:id/equivalents/:equivalentId", "staff"],
+["GET", "/api/stock/reports/asset-costs", "staff"]
 ]

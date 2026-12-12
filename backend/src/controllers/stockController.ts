@@ -10,6 +10,7 @@ import * as itemService from '../services/stock/stockItemService';
 import * as settingsService from '../services/stock/stockSettingsService';
 import { listAudit } from '../services/stock/stockAuditService';
 import * as movementService from '../services/stock/stockMovementService';
+import * as workOrderService from '../services/stock/stockWorkOrderService';
 import {
   addCompatibleAssetSchema,
   auditQuerySchema,
@@ -37,6 +38,12 @@ import {
   reverseSchema,
   scrapSchema,
   transferSchema,
+  addEquivalentSchema,
+  assetCostsQuerySchema,
+  cancelReservationSchema,
+  createReservationSchema,
+  listReservationsQuerySchema,
+  ticketLookupQuerySchema,
 } from '../validators/stockValidators';
 import {
   DEFAULT_CURRENCY,
@@ -327,4 +334,61 @@ export async function scrap(req: AuthRequest, res: Response): Promise<void> {
 export async function reverseMovement(req: AuthRequest, res: Response): Promise<void> {
   const { notes } = parseBody(reverseSchema, req.body);
   success(res, stripCosts(req, await movementService.reverse(parseId(req.params.id), notes, currentUserId(req))), 'Mouvement annulé', 201);
+}
+
+/* ===================== PR 3 : pièces des ordres de travail ===================== */
+
+const canSeeCosts = (req: AuthRequest) => hasStockCapability(req.user?.roleCode, 'VIEW_COSTS');
+
+export async function lookupTicket(req: AuthRequest, res: Response): Promise<void> {
+  const { number } = parseQuery(ticketLookupQuerySchema, req.query);
+  success(res, await workOrderService.lookupTicket(number));
+}
+
+export async function ticketParts(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await workOrderService.getTicketParts(parseId(req.params.id), canSeeCosts(req)));
+}
+
+export async function closeTicketParts(req: AuthRequest, res: Response): Promise<void> {
+  const ticketId = parseId(req.params.id);
+  const released = await workOrderService.closeTicketParts(ticketId, currentUserId(req));
+  success(res, { released, parts: await workOrderService.getTicketParts(ticketId, canSeeCosts(req)) }, 'Pièces du ticket clôturées');
+}
+
+export async function listReservations(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(listReservationsQuerySchema, req.query);
+  success(res, await workOrderService.listReservations(query));
+}
+
+export async function createReservation(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(createReservationSchema, req.body);
+  success(res, await workOrderService.reserve(data, currentUserId(req)), 'Pièce réservée', 201);
+}
+
+export async function cancelReservation(req: AuthRequest, res: Response): Promise<void> {
+  const { reason } = parseBody(cancelReservationSchema, req.body);
+  const canManageOthers = hasStockCapability(req.user?.roleCode, 'MOVE_STOCK');
+  success(res, await workOrderService.cancelReservation(parseId(req.params.id), reason, currentUserId(req), canManageOthers), 'Réservation annulée');
+}
+
+export async function listEquivalents(req: AuthRequest, res: Response): Promise<void> {
+  success(res, await workOrderService.listEquivalents(parseId(req.params.id)));
+}
+
+export async function addEquivalent(req: AuthRequest, res: Response): Promise<void> {
+  const data = parseBody(addEquivalentSchema, req.body);
+  success(res, await workOrderService.addEquivalent(parseId(req.params.id), data, currentUserId(req)), 'Équivalence enregistrée', 201);
+}
+
+export async function removeEquivalent(req: AuthRequest, res: Response): Promise<void> {
+  success(
+    res,
+    await workOrderService.removeEquivalent(parseId(req.params.id), parseId(req.params.equivalentId), currentUserId(req)),
+    'Équivalence retirée',
+  );
+}
+
+export async function assetCosts(req: AuthRequest, res: Response): Promise<void> {
+  const query = parseQuery(assetCostsQuerySchema, req.query);
+  success(res, await workOrderService.assetCosts(query));
 }

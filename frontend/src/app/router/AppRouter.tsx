@@ -45,6 +45,9 @@ import ServiceCatalogPage from "../../features/services/pages/ServiceCatalogPage
 
 import StockMovementsPage from "../../features/stock/pages/StockMovementsPage";
 import StockReceiptPage from "../../features/stock/pages/StockReceiptPage";
+import StockWorkOrdersPage from "../../features/stock/pages/StockWorkOrdersPage";
+import StockTicketPartsPage from "../../features/stock/pages/StockTicketPartsPage";
+import StockAssetCostsPage from "../../features/stock/pages/StockAssetCostsPage";
 
 const AppRouter = () => {
   return (
@@ -136,6 +139,8 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_ITEM_DETAIL} element={<StockItemDetailPage />} />
               <Route path={ROUTES.STOCK_WAREHOUSES} element={<StockWarehousesPage />} />
               <Route path={ROUTES.STOCK_MOVEMENTS} element={<StockMovementsPage />} />
+              <Route path={ROUTES.STOCK_WORK_ORDERS} element={<StockWorkOrdersPage />} />
+              <Route path={ROUTES.STOCK_TICKET_PARTS} element={<StockTicketPartsPage />} />
             </Route>
 
             <Route
@@ -148,6 +153,7 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_SUPPLIERS} element={<StockSuppliersPage />} />
               <Route path={ROUTES.STOCK_CATEGORIES} element={<StockCategoriesPage />} />
               <Route path={ROUTES.STOCK_RECEIPT} element={<StockReceiptPage />} />
+              <Route path={ROUTES.STOCK_ASSET_COSTS} element={<StockAssetCostsPage />} />
             </Route>
 
             <Route

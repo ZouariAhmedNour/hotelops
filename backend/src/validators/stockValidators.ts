@@ -215,7 +215,7 @@ export const documentMetaSchema = z.object({
 });
 
 export const auditQuerySchema = paginationQuery.extend({
-  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY']).optional(),
+  entityType: z.enum(['ITEM', 'SUPPLIER', 'WAREHOUSE', 'BIN', 'CATEGORY', 'RESERVATION', 'TICKET_PARTS']).optional(),
   entityId: queryId.optional(),
 });
 
@@ -258,6 +258,8 @@ export const issueSchema = z.object({
   reason: z.enum(ISSUE_REASONS),
   ticketNumber: ticketNumber.optional().nullable(),
   notes: optionalText(1000),
+  reservationId: dbId.optional().nullable(),
+  issuedToId: dbId.optional().nullable(),
 });
 export type IssueInput = z.infer<typeof issueSchema>;
 
@@ -270,6 +272,7 @@ export const returnSchema = z.object({
   condition: z.enum(['GOOD', 'DEFECTIVE']),
   ticketNumber: ticketNumber.optional().nullable(),
   notes: optionalText(1000),
+  reservationId: dbId.optional().nullable(),
 });
 export type ReturnInput = z.infer<typeof returnSchema>;
 
@@ -342,3 +345,32 @@ export const listMovementsQuerySchema = paginationQuery.extend({
   to: isoDate.optional(),
 });
 export type ListMovementsQuery = z.infer<typeof listMovementsQuerySchema>;
+
+/* ===================== PR 3 : pièces des ordres de travail ===================== */
+
+export const createReservationSchema = z.object({
+  ticketId: dbId,
+  itemId: dbId,
+  quantity: moveQty,
+  assetId: dbId.optional().nullable(),
+  neededBy: isoDate.optional().nullable(),
+  notes: optionalText(1000),
+});
+export type CreateReservationInput = z.infer<typeof createReservationSchema>;
+
+export const cancelReservationSchema = z.object({ reason: safeText(3, 500) });
+
+export const listReservationsQuerySchema = paginationQuery.extend({
+  status: z.enum(['ACTIVE', 'OPEN', 'PARTIAL', 'FULFILLED', 'CANCELLED', 'CLOSED']).optional(),
+  itemId: queryId.optional(),
+  ticketId: queryId.optional(),
+});
+export type ListReservationsQuery = z.infer<typeof listReservationsQuerySchema>;
+
+export const ticketLookupQuerySchema = z.object({ number: ticketNumber });
+
+export const addEquivalentSchema = z.object({ equivalentId: dbId, notes: optionalText(500) });
+export type AddEquivalentInput = z.infer<typeof addEquivalentSchema>;
+
+export const assetCostsQuerySchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
+export type AssetCostsQuery = z.infer<typeof assetCostsQuerySchema>;

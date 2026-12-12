@@ -14,6 +14,10 @@ import type {
   ItemStock,
   ReceiptLinePayload,
   StockMovement,
+  AssetCostRow,
+  StockEquivalent,
+  StockReservation,
+  TicketParts,
 } from "../types/stock.types";
 
 const BASE = "/stock";
@@ -145,6 +149,32 @@ export const stockApi = {
     data<StockMovement>(apiClient.post(`${BASE}/movements/${kind}`, payload)),
   reverse: (id: number, notes: string) => data<StockMovement>(apiClient.post(`${BASE}/movements/${id}/reverse`, { notes })),
   
+  /* Pièces des ordres de travail */
+  lookupTicket: (number: string) =>
+    data<{ id: number; ticketNumber: string; title: string }>(apiClient.get(`${BASE}/tickets/lookup`, { params: { number } })),
+  ticketParts: (ticketId: number) => data<TicketParts>(apiClient.get(`${BASE}/tickets/${ticketId}/parts`)),
+  closeTicketParts: (ticketId: number) =>
+    data<{ released: number; parts: TicketParts }>(apiClient.post(`${BASE}/tickets/${ticketId}/parts/close`)),
+  listReservations: (filters: { status?: string; itemId?: number; ticketId?: number; page?: number; limit?: number }) =>
+    data<Paginated<StockReservation>>(apiClient.get(`${BASE}/reservations`, { params: clean(filters) })),
+  createReservation: (payload: {
+    ticketId: number;
+    itemId: number;
+    quantity: number;
+    assetId?: number | null;
+    neededBy?: string | null;
+    notes?: string | null;
+  }) => data<StockReservation>(apiClient.post(`${BASE}/reservations`, payload)),
+  cancelReservation: (id: number, reason: string) =>
+    data<StockReservation>(apiClient.post(`${BASE}/reservations/${id}/cancel`, { reason })),
+  listEquivalents: (itemId: number) => data<StockEquivalent[]>(apiClient.get(`${BASE}/items/${itemId}/equivalents`)),
+  addEquivalent: (itemId: number, equivalentId: number, notes?: string) =>
+    data<StockEquivalent[]>(apiClient.post(`${BASE}/items/${itemId}/equivalents`, { equivalentId, ...(notes ? { notes } : {}) })),
+  removeEquivalent: (itemId: number, equivalentId: number) =>
+    data<StockEquivalent[]>(apiClient.delete(`${BASE}/items/${itemId}/equivalents/${equivalentId}`)),
+  assetCosts: (params: { from?: string; to?: string }) =>
+    data<AssetCostRow[]>(apiClient.get(`${BASE}/reports/asset-costs`, { params: clean(params) })),
+
   audit: (params: { entityType?: string; entityId?: number; page?: number; limit?: number }) =>
     data<Paginated<AuditEvent>>(apiClient.get(`${BASE}/audit`, { params: clean(params) })),
 };

@@ -77,6 +77,11 @@ export const QUARANTINE_REASONS = ['SUSPECTED_DEFECT', 'AWAITING_INSPECTION', 'S
 /** Unités qui ne se fractionnent pas : quantité entière obligatoire. */
 export const COUNTABLE_UNITS: readonly string[] = ['PIECE', 'BOX', 'ROLL', 'KIT', 'PAIR', 'SET'];
 
+/* -------------------- PR 3 : ordres de travail -------------------- */
+
+export const RESERVATION_STATUSES = ['OPEN', 'PARTIAL', 'FULFILLED', 'CANCELLED', 'CLOSED'] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+
 /** Devise par défaut : celle déjà utilisée par le module Services (dinar tunisien). */
 export const DEFAULT_CURRENCY = process.env.STOCK_CURRENCY || 'TND';
 
