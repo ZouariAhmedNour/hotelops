@@ -98,14 +98,5 @@ export const unlockUser = async (req: AuthRequest, res: Response, next: NextFunc
 // ================= MON ADRESSE IP =================
 /** Renvoie l'IP de l'appelant telle que le serveur la voit (pour configurer ADMIN_ALLOWED_IPS). */
 export const myIp = (req: Request, res: Response) => {
-  return success(res, {
-    ip: normalizeIp(req.ip),
-    // DIAGNOSTIC TEMPORAIRE (à retirer) : chaîne des relais vue par le serveur
-    forwardedFor: req.headers['x-forwarded-for'] ?? null,
-    trueClientIp: req.headers['true-client-ip'] ?? null,
-    cfConnectingIp: req.headers['cf-connecting-ip'] ?? null,
-    realIp: req.headers['x-real-ip'] ?? null,
-    socket: req.socket.remoteAddress ?? null,
-    trustProxy: req.app.get('trust proxy'),
-  });
+  return success(res, { ip: normalizeIp(req.ip) });
 };
