@@ -132,7 +132,7 @@ jobs:
       - name: Rotation des anciennes sauvegardes
         # Ne tourne QUE si la nouvelle sauvegarde a bien été enregistrée.
         if: steps.upload.outcome == 'success'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           KIND: ${{ steps.meta.outputs.kind }}
           NEW_NAME: ${{ steps.meta.outputs.name }}
