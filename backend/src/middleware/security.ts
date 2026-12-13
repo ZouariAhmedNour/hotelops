@@ -1,3 +1,5 @@
+
+import crypto from 'crypto';
 // src/middleware/security.ts
 // Durcissement HTTP sans dependance externe (equivalent cible de helmet +
 // express-rate-limit + hpp). Si tu installes plus tard `helmet` et
@@ -262,3 +264,114 @@ export const publicWriteLimiter = rateLimit({
   max: 20,
   message: 'Trop de signalements envoyés, réessaie plus tard',
 });
+
+/* ------------------------------------------------------------------ *
+ *  4. Garde-fous contre l'épuisement des ressources (PR sécurité 2)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Clé de comptage : l'utilisateur connecté si on le connaît, sinon son jeton,
+ * sinon l'IP. Sur le Wi-Fi de l'hôtel, beaucoup de personnes partagent la même
+ * IP : compter par personne évite de bloquer tout l'hôtel à cause d'un seul.
+ */
+export function userOrIpKey(req: Request): string {
+  const user = (req as Request & { user?: { userId?: number } }).user;
+  if (user?.userId) return `u:${user.userId}`;
+  const auth = req.headers.authorization;
+  if (auth) return `t:${crypto.createHash('sha256').update(auth).digest('hex').slice(0, 32)}`;
+  return `ip:${req.ip ?? 'unknown'}`;
+}
+
+/* --- Envois de fichiers : ils sont gardés en mémoire avant Cloudinary --- */
+
+const MAX_UPLOAD_REQUEST_BYTES = 30 * 1024 * 1024; // 30 Mo par envoi, toutes pièces comprises
+const MAX_CONCURRENT_UPLOADS = Number(process.env.MAX_CONCURRENT_UPLOADS) || 4;
+let activeUploads = 0;
+
+const uploadRate = rateLimit({
+  windowMs: 10 * 60_000,
+  max: Number(process.env.UPLOADS_PER_10_MIN) || 60,
+  keyGenerator: userOrIpKey,
+  message: 'Trop d’envois de fichiers, réessaie dans quelques minutes',
+});
+
+/**
+ * Pour toute requête multipart, AVANT de lire le corps :
+ * - refuse un envoi annoncé à plus de 30 Mo ;
+ * - limite le nombre d'envois traités en même temps (mémoire du serveur) ;
+ * - limite le nombre d'envois par personne.
+ */
+export const uploadGuard: RequestHandler = (req, res, next) => {
+  if (!req.is('multipart/form-data')) {
+    next();
+    return;
+  }
+  const length = Number(req.headers['content-length'] ?? 0);
+  if (length > MAX_UPLOAD_REQUEST_BYTES) {
+    error(res, 'Envoi trop volumineux (30 Mo maximum par envoi)', 413);
+    return;
+  }
+  if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+    res.setHeader('Retry-After', '5');
+    error(res, 'Le serveur traite déjà d’autres envois, réessaie dans quelques secondes', 503);
+    return;
+  }
+  uploadRate(req, res, () => {
+    activeUploads += 1;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      activeUploads -= 1;
+    };
+    res.on('finish', release);
+    res.on('close', release);
+    next();
+  });
+};
+
+/* --- Calculs lourds : tableaux de bord et rapports --- */
+
+export const heavyReadLimiter = rateLimit({
+  windowMs: 60_000,
+  max: Number(process.env.REPORTS_PER_MIN) || 30,
+  keyGenerator: userOrIpKey,
+  message: 'Trop de calculs demandés, patiente une minute',
+});
+
+/* --- Création de tickets (chaque ticket déclenche l'IA de tri) --- */
+
+export const ticketCreateLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  max: Number(process.env.TICKETS_PER_HOUR) || 60,
+  keyGenerator: userOrIpKey,
+  message: 'Trop de tickets créés en peu de temps, réessaie plus tard',
+});
+
+/* --- Flux temps réel (SSE) : une connexion reste ouverte longtemps --- */
+
+const MAX_STREAMS_PER_USER = 3;
+const MAX_STREAMS_TOTAL = 50;
+const streamsByUser = new Map<string, number>();
+let streamsTotal = 0;
+
+export const streamGuard: RequestHandler = (req, res, next) => {
+  const key = userOrIpKey(req);
+  const current = streamsByUser.get(key) ?? 0;
+  if (current >= MAX_STREAMS_PER_USER || streamsTotal >= MAX_STREAMS_TOTAL) {
+    error(res, 'Trop de connexions temps réel ouvertes : ferme les onglets en trop', 429);
+    return;
+  }
+  streamsByUser.set(key, current + 1);
+  streamsTotal += 1;
+  let released = false;
+  res.on('close', () => {
+    if (released) return;
+    released = true;
+    streamsTotal -= 1;
+    const left = (streamsByUser.get(key) ?? 1) - 1;
+    if (left <= 0) streamsByUser.delete(key);
+    else streamsByUser.set(key, left);
+  });
+  next();
+};

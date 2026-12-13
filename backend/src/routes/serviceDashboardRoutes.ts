@@ -6,6 +6,7 @@ import { STAFF_ROLES } from '../types/service.types';
 import { ah } from '../utils/asyncHandler';
 import * as dashboardController from '../controllers/serviceDashboardController';
 import { registry } from '../config/swagger';
+import { heavyReadLimiter, streamGuard } from '../middleware/security';
 
 const router = Router();
 
@@ -35,8 +36,8 @@ registry.registerPath({
 
 router.use(authenticate, authorize(...STAFF_ROLES));
 
-router.get('/kpis', ah(dashboardController.kpis));
-router.get('/live', ah(dashboardController.live));
-router.get('/stream', dashboardController.stream);
+router.get('/kpis', heavyReadLimiter, ah(dashboardController.kpis));
+router.get('/live', heavyReadLimiter, ah(dashboardController.live));
+router.get('/stream', streamGuard, dashboardController.stream);
 
 export default router;

@@ -10,6 +10,7 @@ import {
   noStoreApi,
   sanitizeInput,
   securityHeaders,
+  uploadGuard,
 } from './middleware/security';
 import { corsOrigins, isProduction, swaggerEnabled, trustProxy, uploadDir } from './config/env';
 
@@ -84,6 +85,9 @@ app.use((req, res, next) => {
 });
 
 app.use(globalLimiter);
+
+// Envois de fichiers : taille, simultanéité et fréquence contrôlées AVANT la lecture du corps.
+app.use(uploadGuard);
 
 // Bornes de taille : un body JSON de plusieurs Mo est une attaque, pas un usage.
 app.use(express.json({ limit: '100kb' }));

@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth';
-import { numericIdParam } from '../middleware/security';
+import { numericIdParam, heavyReadLimiter } from '../middleware/security';
 import { requireStock } from '../config/stockPermissions';
 import { upload, verifyUploads } from '../config/multer';
 import { registry } from '../config/swagger';
@@ -153,7 +153,7 @@ router.post('/reservations/:id/cancel', requireStock('RESERVE_STOCK'), ah(stock.
 router.get('/items/:id/equivalents', requireStock('VIEW'), ah(stock.listEquivalents));
 router.post('/items/:id/equivalents', requireStock('MANAGE_ITEMS'), ah(stock.addEquivalent));
 router.delete('/items/:id/equivalents/:equivalentId', requireStock('MANAGE_ITEMS'), ah(stock.removeEquivalent));
-router.get('/reports/asset-costs', requireStock('VIEW_COSTS'), ah(stock.assetCosts));
+router.get('/reports/asset-costs', heavyReadLimiter, requireStock('VIEW_COSTS'), ah(stock.assetCosts));
 
 /* ===================== PR 4 : outillage ===================== */
 
@@ -244,7 +244,7 @@ router.post('/counts/:id/cancel', requireStock('MANAGE_COUNTS'), ah(stock.cancel
 doc('get', '/dashboard', 'Indicateurs du magasin : alertes, achats, inventaires, activité des 30 derniers jours.');
 doc('get', '/reports/{type}', 'Rapport : valuation (coûts requis), consumption, dormant, variances. Filtres : from, to, warehouseId, categoryId, days.');
 
-router.get('/dashboard', requireStock('VIEW_REPORTS'), ah(stock.stockDashboard));
-router.get('/reports/:type', requireStock('VIEW_REPORTS'), ah(stock.stockReport));
+router.get('/dashboard', heavyReadLimiter, requireStock('VIEW_REPORTS'), ah(stock.stockDashboard));
+router.get('/reports/:type', heavyReadLimiter, requireStock('VIEW_REPORTS'), ah(stock.stockReport));
 
 export default router;
