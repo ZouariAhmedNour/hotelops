@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { jwtSecret } from "../config/env";
 import { error } from "../utils/response";
 import { prisma } from "../config/prisma";
+import { isBlockedOutsideHotel, normalizeIp, OUTSIDE_HOTEL_MESSAGE } from "../utils/networkPolicy";
 
 export interface AuthUser {
   userId: number;
@@ -70,6 +71,12 @@ export const authenticate = async (
     // Déconnexion à distance : un jeton émis avant la dernière révocation est refusé.
     if ((payload.tv ?? 0) !== user.tokenVersion) {
       return error(res, "Session expirée, reconnecte-toi", 401);
+    }
+
+        // Rôle administrateur : utilisable uniquement depuis le réseau de l'hôtel.
+    if (isBlockedOutsideHotel(user.role.code, req.ip)) {
+      console.warn(`[securite] Accès ${user.role.code} refusé hors de l'hôtel : compte ${user.id}, IP ${normalizeIp(req.ip)}`);
+      return error(res, OUTSIDE_HOTEL_MESSAGE, 403);
     }
 
     req.user = {
