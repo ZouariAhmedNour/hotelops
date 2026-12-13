@@ -1,6 +1,7 @@
 import express from 'express';
 import cors, { CorsOptions } from 'cors';
 import path from 'path';
+import { prisma } from './config/prisma';
 
 import { setupSwagger } from './config/swagger';
 import { errorHandler } from './middleware/errorHandler';
@@ -61,6 +62,27 @@ const corsOptions: CorsOptions = {
 };
 app.use(cors(corsOptions));
 
+/**
+ * Délai maximum par requête : au-delà de 30 s, le client reçoit 503 au lieu
+ * d'attendre indéfiniment, et la connexion est libérée. Le flux temps réel
+ * du tableau de bord des services (/stream) reste ouvert par nature.
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
+app.use((req, res, next) => {
+  if (req.path.endsWith('/stream')) {
+    next();
+    return;
+  }
+  const timer = setTimeout(() => {
+    if (!res.headersSent) {
+      res.status(503).json({ success: false, message: 'Le serveur met trop de temps à répondre, réessaie' });
+    }
+  }, REQUEST_TIMEOUT_MS);
+  res.on('finish', () => clearTimeout(timer));
+  res.on('close', () => clearTimeout(timer));
+  next();
+});
+
 app.use(globalLimiter);
 
 // Bornes de taille : un body JSON de plusieurs Mo est une attaque, pas un usage.
@@ -88,8 +110,27 @@ app.use(
 
 /* ------------------------------ Routes ------------------------------ */
 
+/** Le processus répond (utilisé par Render : ne dépend pas de la base). */
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
+});
+
+/** Le service est réellement utilisable : la base répond en moins de 3 s (pour la surveillance). */
+app.get('/health/ready', async (_req, res) => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), 3_000);
+      }),
+    ]);
+    res.json({ status: 'ok', database: 'ok' });
+  } catch {
+    res.status(503).json({ status: 'degraded', database: 'injoignable' });
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 app.use('/api', noStoreApi);
