@@ -21,6 +21,14 @@ model User {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
+  /// Sécurité : incrémenté pour invalider tous les jetons de cet utilisateur (déconnexion à distance)
+  tokenVersion     Int       @default(0)
+  /// Échecs de connexion consécutifs (remis à 0 après un succès ou un verrouillage)
+  failedLoginCount Int       @default(0)
+  /// Compte verrouillé jusqu'à cette date après trop d'échecs
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+
   role Role @relation(fields: [roleId], references: [id])
 
   reportedTickets  MaintenanceTicket[] @relation("ReportedBy")
