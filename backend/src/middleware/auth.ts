@@ -20,6 +20,8 @@ interface JwtPayload {
   userId: number;
   email: string;
   roleCode: string;
+  /** Version des jetons au moment de la connexion (absente sur les anciens jetons = 0). */
+  tv?: number;
 }
 
 export const authenticate = async (
@@ -55,6 +57,7 @@ export const authenticate = async (
         id: true,
         email: true,
         isActive: true,
+        tokenVersion: true,
         roleId: true,
         role: { select: { code: true } },
       },
@@ -62,6 +65,11 @@ export const authenticate = async (
 
     if (!user || !user.isActive) {
       return error(res, "Utilisateur inactif ou introuvable", 401);
+    }
+
+    // Déconnexion à distance : un jeton émis avant la dernière révocation est refusé.
+    if ((payload.tv ?? 0) !== user.tokenVersion) {
+      return error(res, "Session expirée, reconnecte-toi", 401);
     }
 
     req.user = {

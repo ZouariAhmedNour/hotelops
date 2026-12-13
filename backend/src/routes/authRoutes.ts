@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import * as authController from '../controllers/authController';
-import { authenticate } from '../middleware/auth';
+import { authenticate, requireAdmin } from '../middleware/auth';
 import { registry } from '../config/swagger';
-import { authLimiter } from '../middleware/security';
+import { authLimiter, numericIdParam } from '../middleware/security';
 import { loginSchema, registerSchema } from '../validators/authValidators';
 
 const router = Router();
+
+router.param('id', numericIdParam);
 
 // 🔹 Swagger
 registry.registerPath({
@@ -58,5 +60,11 @@ registry.registerPath({
 router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, authController.login);
 router.get('/me', authenticate, authController.getMe);
+
+// Déconnexion à distance (PR sécurité 3)
+router.post('/logout-all', authenticate, authController.logoutAll);
+router.post('/admin/users/:id/revoke-sessions', authenticate, requireAdmin, authController.revokeUser);
+router.post('/admin/users/:id/unlock', authenticate, requireAdmin, authController.unlockUser);
+router.post('/admin/revoke-all', authenticate, requireAdmin, authController.revokeAll);
 
 export default router;

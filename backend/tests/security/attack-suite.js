@@ -97,8 +97,10 @@ const isRejected = (s) => s >= 400 && s < 500;
 const short = (r) => `${r.status} ${r.text.slice(0, 110).replace(/\s+/g, ' ')}`;
 
 // [méthode, chemin, accès] — accès : public | auth (tout connecté) | staff
+//   | session (connecté, coupe des sessions) | staff-session (admin, coupe des sessions)
+// Les routes « session » ne reçoivent JAMAIS les attaques avec un vrai jeton :
+// elles déconnecteraient le compte de test (ou tout le monde) au milieu de la suite.const ROUTES = JSON.parse(fs.readFileSync(path.join(__dirname, 'routes.json'), 'utf8'));
 const ROUTES = JSON.parse(fs.readFileSync(path.join(__dirname, 'routes.json'), 'utf8'));
-
 async function login(email, password) {
   const r = await call('POST', '/api/auth/login', { body: { email, password } });
   if (r.status !== 200) return null;
@@ -149,8 +151,8 @@ async function testForgedTokens() {
 async function testRoleEscalation(clientToken) {
   if (!clientToken) return;
   for (const [method, p, access] of ROUTES) {
-    if (access !== 'staff') continue;
-    const r = await call(method, fill(p), { token: clientToken, body: method === 'GET' ? undefined : { name: 'x' } });
+    if (access !== 'staff' && access !== 'staff-session') continue;
+        const r = await call(method, fill(p), { token: clientToken, body: method === 'GET' ? undefined : { name: 'x' } });
     record(r.status === 403, 'Client → routes du personnel', `${method} ${p}`, short(r));
   }
   for (const p of [
@@ -178,8 +180,10 @@ async function testRoleEscalation(clientToken) {
 
 async function testBodyPayloads(token, who) {
   if (!token) return;
-  const writes = ROUTES.filter(([m, p, a]) => m !== 'GET' && a !== 'public');
-  for (const [method, p] of writes) {
+ const writes = ROUTES.filter(
+    ([m, , a]) => m !== 'GET' && a !== 'public' && a !== 'session' && a !== 'staff-session',
+  );
+    for (const [method, p] of writes) {
     for (const [label, payload] of Object.entries(MUST_REJECT)) {
       const body = Object.fromEntries(TEXT_FIELDS.map((f) => [f, payload]));
       const r = await call(method, fill(p), { token, body });

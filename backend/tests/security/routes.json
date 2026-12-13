@@ -234,5 +234,9 @@
 ["POST", "/api/stock/counts/:id/post", "staff"],
 ["POST", "/api/stock/counts/:id/cancel", "staff"],
 ["GET", "/api/stock/dashboard", "staff"],
-["GET", "/api/stock/reports/:type", "staff"]
+["GET", "/api/stock/reports/:type", "staff"],
+["POST", "/api/auth/logout-all", "session"],
+["POST", "/api/auth/admin/users/:id/revoke-sessions", "staff-session"],
+["POST", "/api/auth/admin/users/:id/unlock", "staff-session"],
+["POST", "/api/auth/admin/revoke-all", "staff-session"]
 ]
