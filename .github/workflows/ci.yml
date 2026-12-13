@@ -111,7 +111,7 @@ jobs:
 
       - name: Rapport de sécurité
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapport-securite
           path: backend/tests/security/last-report.json
