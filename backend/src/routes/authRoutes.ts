@@ -60,6 +60,7 @@ registry.registerPath({
 router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, authController.login);
 router.get('/me', authenticate, authController.getMe);
+router.get('/my-ip', authController.myIp);
 
 // Déconnexion à distance (PR sécurité 3)
 router.post('/logout-all', authenticate, authController.logoutAll);

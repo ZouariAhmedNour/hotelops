@@ -5,6 +5,8 @@ import { parseBody, parseId } from "../utils/validate";
 import { unauthorized } from "../utils/appError";
 import type { AuthRequest } from "../middleware/auth";
 import { loginSchema, registerSchema } from "../validators/authValidators";
+import { isBlockedOutsideHotel, normalizeIp, OUTSIDE_HOTEL_MESSAGE } from "../utils/networkPolicy";
+import { AppError } from "../utils/appError";
 
 // ================= REGISTER =================
 export const register = async (req: Request, res: Response, next: NextFunction) => {
@@ -23,7 +25,13 @@ export const register = async (req: Request, res: Response, next: NextFunction) 
 export const login = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const data = parseBody(loginSchema, req.body);
-    const result = await authService.login(data);
+        const result = await authService.login(data);
+
+    // Mot de passe correct, mais compte administrateur hors de l'hôtel : pas de jeton.
+    if (isBlockedOutsideHotel(result.user.role.code, req.ip)) {
+      console.warn(`[securite] Connexion ${result.user.role.code} refusée hors de l'hôtel : compte ${result.user.id}, IP ${normalizeIp(req.ip)}`);
+      throw new AppError(OUTSIDE_HOTEL_MESSAGE, 403);
+    }
 
     return success(res, result, "Connexion réussie");
   } catch (err) {
@@ -85,4 +93,10 @@ export const unlockUser = async (req: AuthRequest, res: Response, next: NextFunc
   } catch (err) {
     next(err);
   }
+};
+
+// ================= MON ADRESSE IP =================
+/** Renvoie l'IP de l'appelant telle que le serveur la voit (pour configurer ADMIN_ALLOWED_IPS). */
+export const myIp = (req: Request, res: Response) => {
+  return success(res, { ip: normalizeIp(req.ip) });
 };

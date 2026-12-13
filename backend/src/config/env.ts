@@ -46,3 +46,23 @@ export const swaggerEnabled =
 
 /** Nombre de proxys devant l'app (Render = 1) : indispensable pour que req.ip soit la vraie IP. */
 export const trustProxy = Number(process.env.TRUST_PROXY ?? (isProduction ? 1 : 0));
+
+/**
+ * Restriction du rôle administrateur au réseau de l'hôtel.
+ * ADMIN_ALLOWED_IPS : IP publiques de l'hôtel, séparées par des virgules (IPv4/IPv6, plages CIDR acceptées).
+ *   Ex. ADMIN_ALLOWED_IPS=197.12.34.56,2c0f:4280:1234::/48
+ * ADMIN_RESTRICTED_ROLES : rôles concernés (défaut : ADMIN). Ex. ADMIN,CHEF_MAINT
+ * ADMIN_IP_RESTRICTION=off : porte de secours (désactive la restriction).
+ * Liste vide => pas de restriction (développement).
+ */
+export const adminAllowedNetworks: string[] = (process.env.ADMIN_ALLOWED_IPS || '')
+  .split(',')
+  .map((entry) => entry.trim())
+  .filter(Boolean);
+
+export const adminRestrictedRoles: string[] = (process.env.ADMIN_RESTRICTED_ROLES || 'ADMIN')
+  .split(',')
+  .map((role) => role.trim().toUpperCase())
+  .filter(Boolean);
+
+export const adminIpRestrictionEnabled = process.env.ADMIN_IP_RESTRICTION !== 'off';
