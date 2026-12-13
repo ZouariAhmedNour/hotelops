@@ -9,7 +9,8 @@ import {
 } from "../middleware/auth";
 import { upload, verifyUploads } from "../config/multer";
 import { registry } from "../config/swagger";
-import { numericIdParam } from "../middleware/security";
+import { numericIdParam, ticketCreateLimiter } from "../middleware/security";
+
 
 const router = Router();
 
@@ -265,7 +266,7 @@ router.get("/stats/overview", requireManager, ticketController.statsOverview);
 router.get("/stats/charts", requireManager, ticketController.statsCharts);
 router.get("/kanban", requireManager, ticketController.kanban);
 
-router.post("/", upload.array("files", 10), verifyUploads, ticketController.create);
+router.post("/", ticketCreateLimiter, upload.array("files", 10), verifyUploads, ticketController.create);
 
 router.get("/", requireManager, ticketController.list);
 // getOne / comments / attachments : personnel, ou client auteur du ticket

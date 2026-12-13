@@ -22,7 +22,7 @@ export const aiConfig = {
     return process.env.AI_ENABLED !== 'false' && Boolean(this.apiKey);
   },
   get timeoutMs(): number {
-    return Number(process.env.AI_TIMEOUT_MS) || 12_000;
+    return Number(process.env.AI_TIMEOUT_MS) || 8000;
   },
 };
 
@@ -44,6 +44,29 @@ const completionSchema = z.object({
     .min(1),
 });
 
+/*
+ * Disjoncteur : après 3 échecs de suite, plus d'appel à Groq pendant 60 s.
+ * Les règles prennent le relais tout de suite, au lieu d'attendre le délai à chaque ticket.
+ */
+const BREAKER_THRESHOLD = 3;
+const BREAKER_COOLDOWN_MS = 60_000;
+let consecutiveFailures = 0;
+let breakerOpenUntil = 0;
+
+/* Plafond quotidien d'appels (AI_DAILY_LIMIT, 500 par défaut) : protège le quota gratuit. */
+let budgetDay = '';
+let callsToday = 0;
+function takeDailyBudget(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== budgetDay) {
+    budgetDay = today;
+    callsToday = 0;
+  }
+  if (callsToday >= (Number(process.env.AI_DAILY_LIMIT) || 500)) return false;
+  callsToday += 1;
+  return true;
+}
+
 /**
  * Appelle le modèle en mode JSON et valide la réponse avec un schéma Zod.
  * Toute anomalie (clé absente, délai dépassé, JSON invalide, réponse hors
@@ -56,6 +79,13 @@ export async function chatJson<T>(
 ): Promise<T> {
   if (!aiConfig.enabled) {
     throw new AiUnavailableError('IA désactivée ou GROQ_API_KEY absente');
+  }
+
+   if (Date.now() < breakerOpenUntil) {
+    throw new AiUnavailableError('IA en pause après plusieurs échecs (disjoncteur)');
+  }
+  if (!takeDailyBudget()) {
+    throw new AiUnavailableError('Plafond quotidien d’appels IA atteint');
   }
 
   let lastError: unknown;
@@ -94,6 +124,7 @@ export async function chatJson<T>(
       if (!parsed.success) {
         throw new AiUnavailableError('Réponse IA hors format attendu');
       }
+      consecutiveFailures = 0;
       return parsed.data;
     } catch (err) {
       lastError = err;
@@ -101,6 +132,12 @@ export async function chatJson<T>(
     }
   }
 
+   consecutiveFailures += 1;
+  if (consecutiveFailures >= BREAKER_THRESHOLD) {
+    breakerOpenUntil = Date.now() + BREAKER_COOLDOWN_MS;
+    consecutiveFailures = 0;
+    console.warn('[ia] Disjoncteur ouvert : pas d’appel à Groq pendant 60 s');
+  }
   const reason = lastError instanceof Error ? lastError.message : String(lastError);
   throw new AiUnavailableError(`IA indisponible : ${reason}`);
 }
