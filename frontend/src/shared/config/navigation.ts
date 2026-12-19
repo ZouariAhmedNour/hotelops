@@ -96,11 +96,6 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
       {
-        label: "Magasin de poche",
-        path: ROUTES.STOCK_MOBILE,
-        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
-      },
-      {
         label: "Catalogue",
         path: ROUTES.STOCKS,
         allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
@@ -158,7 +153,8 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
       {
         label: "Inventaires",
         path: ROUTES.STOCK_COUNTS,
-        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT, ROLES.MAINTENANCE_AGENT],
+        // Les agents comptent depuis l'application mobile (inventaires qui leur sont confiés).
+        allowedRoles: [ROLES.ADMIN, ROLES.CHEF_MAINT],
       },
       {
         label: "Rapports",

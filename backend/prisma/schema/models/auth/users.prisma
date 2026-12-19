@@ -72,6 +72,7 @@ model User {
   purchaseOrdersApproved     StockPurchaseOrder[]   @relation("StockPurchaseOrderApprovedBy")
   purchaseOrdersSent         StockPurchaseOrder[]   @relation("StockPurchaseOrderSentBy")
   purchaseOrdersClosed       StockPurchaseOrder[]   @relation("StockPurchaseOrderClosedBy")
+  stockCountsAssigned        StockCount[]           @relation("StockCountAssignedTo")
   stockCountsCreated         StockCount[]           @relation("StockCountCreatedBy")
   stockCountsSubmitted       StockCount[]           @relation("StockCountSubmittedBy")
   stockCountsPosted          StockCount[]           @relation("StockCountPostedBy")

@@ -539,12 +539,16 @@ export const createCountSchema = z.object({
   onlyDue: z.boolean().default(false),
   isBlind: z.boolean().default(true),
   notes: optionalText(1000),
+  /** Agent qui fera le comptage depuis l'application mobile */
+  assignedToId: dbId,
 });
 export type CreateCountInput = z.infer<typeof createCountSchema>;
 
 export const listCountsQuerySchema = paginationQuery.extend({
   status: z.enum(COUNT_STATUSES).optional(),
   warehouseId: queryId.optional(),
+  /** Réservé au serveur : un agent ne voit que les inventaires qui lui sont confiés */
+  assignedToId: queryId.optional(),
 });
 export type ListCountsQuery = z.infer<typeof listCountsQuerySchema>;
 
@@ -571,6 +575,7 @@ export const addCountLineSchema = z.object({
 export type AddCountLineInput = z.infer<typeof addCountLineSchema>;
 
 export const countVersionSchema = z.object({ version: z.number().int().min(0) });
+export const assignCountSchema = z.object({ version: z.number().int().min(0), assignedToId: dbId });
 export const cancelCountSchema = z.object({ version: z.number().int().min(0), reason: safeText(3, 500) });
 
 /* ===================== PR 7 : tableau de bord et rapports ===================== */

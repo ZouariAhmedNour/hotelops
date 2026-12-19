@@ -18,6 +18,9 @@ import AgentHomeScreen from "../features/agent/screens/AgentHomeScreen";
 import AgentTaskListScreen from "../features/agent/screens/AgentTaskListScreen";
 import AgentTaskDetailScreen from "../features/agent/screens/AgentTaskDetailScreen";
 import AgentLocationHistoryScreen from "../features/agent/screens/AgentLocationHistoryScreen";
+import StockCountListScreen from "../features/stock/screens/StockCountListScreen";
+import StockCountEntryScreen from "../features/stock/screens/StockCountEntryScreen";
+import StockLookupScreen from "../features/stock/screens/StockLookupScreen";
 import BookingDetailScreen from "../features/clientServices/screens/BookingDetailScreen";
 import OrderDetailScreen from "../features/clientServices/screens/OrderDetailScreen";
 import ServicesHomeScreen from "../features/clientServices/screens/ServicesHomeScreen";
@@ -55,6 +58,14 @@ type CoreStackParamList = {
     locationId: number;
     locationName?: string;
   };
+
+  /* Magasin (espace agent) */
+  StockCounts: undefined;
+  StockCountEntry: {
+    countId: number;
+    title?: string;
+  };
+  StockLookup: undefined;
 };
 
 /**
@@ -220,6 +231,30 @@ function AgentStack() {
             ? `Historique · ${route.params.locationName}`
             : "Historique endroit",
         })}
+      />
+
+      <Stack.Screen
+        name="StockCounts"
+        component={StockCountListScreen}
+        options={{
+          title: "Mes inventaires",
+        }}
+      />
+
+      <Stack.Screen
+        name="StockCountEntry"
+        component={StockCountEntryScreen}
+        options={({ route }: any) => ({
+          title: route.params?.title ? `Comptage · ${route.params.title}` : "Comptage",
+        })}
+      />
+
+      <Stack.Screen
+        name="StockLookup"
+        component={StockLookupScreen}
+        options={{
+          title: "Trouver une pièce",
+        }}
       />
 
       {PublicScreens()}

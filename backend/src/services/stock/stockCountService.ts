@@ -34,6 +34,46 @@ const keyOf = (itemId: number, binId: number, lotId: number | null, status: stri
 const formatNumber = (id: number) => `INV-${new Date().getUTCFullYear()}-${String(id).padStart(5, '0')}`;
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+/** Rôles auxquels un inventaire peut être confié : les agents de maintenance (espace mobile). */
+export const COUNT_ASSIGNEE_ROLES = ['MAINTENANCE_AGENT', 'MAINTENANCE'] as const;
+
+/** Qui consulte : un responsable voit tout, un agent seulement les inventaires qui lui sont confiés. */
+export interface CountViewer {
+  userId: number | null;
+  canManage: boolean;
+}
+
+async function assertAssignee(db: Tx | typeof prisma, userId: number) {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, isActive: true, firstName: true, lastName: true, role: { select: { code: true } } },
+  });
+  if (!user || !user.isActive) throw notFound('Agent introuvable ou désactivé');
+  if (!(COUNT_ASSIGNEE_ROLES as readonly string[]).includes(user.role.code)) {
+    throw unprocessable('Un inventaire ne peut être confié qu’à un agent de maintenance');
+  }
+  return user;
+}
+
+/** Agents à qui confier un inventaire (liste déroulante du dashboard). */
+export async function listAssignees() {
+  return prisma.user.findMany({
+    where: { isActive: true, role: { code: { in: [...COUNT_ASSIGNEE_ROLES] } } },
+    orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    select: { id: true, firstName: true, lastName: true },
+  });
+}
+
+/**
+ * Un agent ne peut ouvrir, compter ou terminer que les inventaires qui lui sont confiés.
+ * Réponse « introuvable » (et non « interdit ») pour ne pas révéler les autres inventaires.
+ */
+export async function assertCountAccess(id: number, viewer: CountViewer) {
+  if (viewer.canManage) return;
+  const count = await prisma.stockCount.findUnique({ where: { id }, select: { assignedToId: true } });
+  if (!count || viewer.userId === null || count.assignedToId !== viewer.userId) throw notFound('Inventaire introuvable');
+}
+
 const binSelect = {
   id: true,
   code: true,
@@ -80,6 +120,7 @@ export async function createCount(input: CreateCountInput, userId: number | null
     const category = await prisma.stockCategory.findUnique({ where: { id: input.categoryId }, select: { id: true } });
     if (!category) throw notFound('Catégorie introuvable');
   }
+  await assertAssignee(prisma, input.assignedToId);
 
   // Deux inventaires en cours sur les mêmes emplacements donneraient des écarts comptés deux fois.
   const overlapping = await prisma.stockCount.findFirst({
@@ -131,6 +172,7 @@ export async function createCount(input: CreateCountInput, userId: number | null
         onlyDue: input.onlyDue,
         isBlind: input.isBlind,
         notes: input.notes ?? null,
+        assignedToId: input.assignedToId,
         createdById: userId,
       },
       select: { id: true },
@@ -144,7 +186,7 @@ export async function createCount(input: CreateCountInput, userId: number | null
       entityId: count.id,
       action: 'CREATED',
       userId,
-      changes: { warehouseId: warehouse.id, binId: input.binId ?? null, lines: lines.size, isBlind: input.isBlind },
+      changes: { warehouseId: warehouse.id, binId: input.binId ?? null, lines: lines.size, isBlind: input.isBlind, assignedToId: input.assignedToId },
     });
     return count.id;
   }, POST_TX);
@@ -171,6 +213,7 @@ const countSelect = {
   warehouse: { select: { id: true, name: true, code: true } },
   bin: { select: binSelect },
   category: { select: { id: true, name: true } },
+  assignedTo: personSelect,
   createdBy: personSelect,
   submittedBy: personSelect,
   postedBy: personSelect,
@@ -201,6 +244,7 @@ export async function listCounts(query: ListCountsQuery) {
   const where: Prisma.StockCountWhereInput = {
     ...(query.status ? { status: query.status } : {}),
     ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+    ...(query.assignedToId ? { assignedToId: query.assignedToId } : {}),
   };
   const [total, rows] = await prisma.$transaction([
     prisma.stockCount.count({ where }),
@@ -435,6 +479,15 @@ export async function submitCount(id: number, version: number, userId: number | 
     if (pending > 0) throw unprocessable(`${pending} ligne(s) pas encore comptée(s) : saisissez 0 si l’article est absent`);
     await transition(tx, id, version, ['OPEN'], { status: 'SUBMITTED', submittedById: userId, submittedAt: new Date() }, 'Le comptage n’est pas en cours');
     await recordAudit(tx, { entityType: 'COUNT', entityId: id, action: 'SUBMITTED', userId });
+  });
+}
+
+/** Confier (ou réattribuer) un inventaire en cours de comptage à un autre agent. */
+export async function assignCount(id: number, version: number, assignedToId: number, userId: number | null) {
+  await prisma.$transaction(async (tx) => {
+    await assertAssignee(tx, assignedToId);
+    await transition(tx, id, version, ['OPEN'], { assignedToId }, 'Seul un inventaire en cours de comptage peut être réattribué');
+    await recordAudit(tx, { entityType: 'COUNT', entityId: id, action: 'ASSIGNED', userId, changes: { assignedToId } });
   });
 }
 

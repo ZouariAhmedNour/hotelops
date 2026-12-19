@@ -55,8 +55,6 @@ import StockPurchaseOrderFormPage from "../../features/stock/pages/StockPurchase
 import StockPurchaseOrderDetailPage from "../../features/stock/pages/StockPurchaseOrderDetailPage";
 import StockCountsPage from "../../features/stock/pages/StockCountsPage";
 import StockCountDetailPage from "../../features/stock/pages/StockCountDetailPage";
-import StockCountEntryPage from "../../features/stock/pages/StockCountEntryPage";
-import StockMobilePage from "../../features/stock/pages/StockMobilePage";
 import StockDashboardPage from "../../features/stock/pages/StockDashboardPage";
 import StockReportsPage from "../../features/stock/pages/StockReportsPage";
 
@@ -156,8 +154,6 @@ const AppRouter = () => {
               <Route path={ROUTES.STOCK_REPLENISHMENT} element={<StockReplenishmentPage />} />
               <Route path={ROUTES.STOCK_COUNTS} element={<StockCountsPage />} />
               <Route path={ROUTES.STOCK_COUNT_DETAIL} element={<StockCountDetailPage />} />
-              <Route path={ROUTES.STOCK_COUNT_ENTRY} element={<StockCountEntryPage />} />
-              <Route path={ROUTES.STOCK_MOBILE} element={<StockMobilePage />} />
             </Route>
 
             <Route
