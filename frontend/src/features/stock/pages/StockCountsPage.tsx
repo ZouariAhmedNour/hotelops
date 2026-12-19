@@ -15,7 +15,7 @@ import { Feedback, PageHeader } from "../components/Pills";
 import { CountStatusPill, ProgressBar } from "../components/CountStatusPill";
 import { selectClass, textareaClass } from "../utils/formStyles";
 import { CRITICALITY_META, frDay, personName } from "../utils/labels";
-import type { Paginated, StockCategory, StockCount, Warehouse } from "../types/stock.types";
+import type { Paginated, PersonRef, StockCategory, StockCount, Warehouse } from "../types/stock.types";
 
 /** Inventaires : liste, avancement et lancement d'un nouveau comptage. */
 const StockCountsPage = () => {
@@ -30,6 +30,8 @@ const StockCountsPage = () => {
   const [showForm, setShowForm] = useState(false);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [categories, setCategories] = useState<StockCategory[]>([]);
+  const [agents, setAgents] = useState<PersonRef[]>([]);
+  const [assignedToId, setAssignedToId] = useState("");
   const [title, setTitle] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [binId, setBinId] = useState("");
@@ -67,6 +69,7 @@ const StockCountsPage = () => {
     if (!manage) return;
     stockApi.listWarehouses().then(setWarehouses).catch(() => undefined);
     stockApi.listCategories().then(setCategories).catch(() => undefined);
+    stockApi.countAssignees().then(setAgents).catch(() => undefined);
   }, [manage]);
 
   const bins = useMemo(() => warehouses.find((w) => String(w.id) === warehouseId)?.bins ?? [], [warehouses, warehouseId]);
@@ -75,6 +78,7 @@ const StockCountsPage = () => {
     event.preventDefault();
     if (title.trim().length < 3) return setMessage({ type: "error", text: "Donnez un titre d’au moins 3 caractères." });
     if (!warehouseId) return setMessage({ type: "error", text: "Choisissez le magasin." });
+    if (!assignedToId) return setMessage({ type: "error", text: "Choisissez l’agent qui fera le comptage." });
     setSaving(true);
     try {
       const count = await stockApi.createCount({
@@ -86,6 +90,7 @@ const StockCountsPage = () => {
         onlyDue,
         isBlind,
         notes: notes.trim() || null,
+        assignedToId: Number(assignedToId),
       });
       navigate(`/stocks/counts/${count.id}`);
     } catch (err) {
@@ -123,6 +128,16 @@ const StockCountsPage = () => {
                   <option value="">Choisir…</option>
                   {warehouses.filter((w) => w.isActive).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
+              </div>
+              <div>
+                <label className="mb-2 block text-sm font-medium text-slate-700">Agent chargé du comptage *</label>
+                <select className={selectClass} value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
+                  <option value="">Choisir un agent…</option>
+                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{personName(agent)}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  {agents.length === 0 ? "Aucun agent de maintenance actif." : "L’inventaire apparaîtra dans son application mobile."}
+                </p>
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">Emplacement</label>
@@ -195,15 +210,13 @@ const StockCountsPage = () => {
                     {count.isBlind ? " · à l’aveugle" : ""}
                     {` · lancé le ${frDay(count.createdAt)} par ${personName(count.createdBy)}`}
                   </p>
+                  <p className="mt-1 flex items-center gap-1 text-xs font-medium text-sky-700">
+                    <Smartphone size={12} /> {count.assignedTo ? `Confié à ${personName(count.assignedTo)}` : "Aucun agent assigné"}
+                  </p>
                 </div>
                 <div className="flex items-center gap-4 md:w-[420px]">
                   <div className="flex-1"><ProgressBar done={count.progress.counted} total={count.progress.lines} /></div>
                   <CountStatusPill value={count.status} />
-                  {count.status === "OPEN" && (
-                    <Link to={`/stocks/counts/${count.id}/count`} aria-label="Compter" className="rounded-full bg-[#13234b] p-2 text-white">
-                      <Smartphone size={16} />
-                    </Link>
-                  )}
                 </div>
               </li>
             ))}

@@ -581,6 +581,8 @@ export interface StockCount {
   warehouse: { id: number; name: string; code: string };
   bin: { id: number; label: string } | null;
   category: { id: number; name: string } | null;
+  /** Agent chargé du comptage (application mobile) */
+  assignedTo: PersonRef | null;
   createdBy: PersonRef | null;
   submittedBy: PersonRef | null;
   postedBy: PersonRef | null;

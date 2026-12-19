@@ -21,6 +21,8 @@ model StockCount {
   /// Comptage « à l'aveugle » : les compteurs ne voient pas la quantité attendue
   isBlind      Boolean   @default(true)
   notes        String?
+  /// Agent chargé du comptage : il le retrouve dans son espace mobile
+  assignedToId Int?
   createdById  Int?
   submittedById Int?
   submittedAt  DateTime?
@@ -37,6 +39,7 @@ model StockCount {
   warehouse   Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   bin         StockBin?      @relation(fields: [binId], references: [id], onDelete: SetNull)
   category    StockCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  assignedTo  User?          @relation("StockCountAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdBy   User?          @relation("StockCountCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   submittedBy User?          @relation("StockCountSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
   postedBy    User?          @relation("StockCountPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
@@ -46,6 +49,7 @@ model StockCount {
 
   @@index([status, createdAt])
   @@index([warehouseId, status])
+  @@index([assignedToId, status])
 }
 
 /// Une ligne = un article × emplacement × lot × état à compter.

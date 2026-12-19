@@ -30,8 +30,6 @@ export const ROUTES = {
   STOCK_PURCHASE_ORDER_EDIT: "/stocks/purchase-orders/:id/edit",
   STOCK_COUNTS: "/stocks/counts",
   STOCK_COUNT_DETAIL: "/stocks/counts/:id",
-  STOCK_COUNT_ENTRY: "/stocks/counts/:id/count",
-  STOCK_MOBILE: "/stocks/mobile",
   STOCK_DASHBOARD: "/stocks/dashboard",
   STOCK_REPORTS: "/stocks/reports",
   FINANCE: "/finance",

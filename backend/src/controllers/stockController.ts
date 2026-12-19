@@ -68,6 +68,7 @@ import {
   requestsFromSuggestionsSchema,
   updatePurchaseOrderSchema,
   addCountLineSchema,
+  assignCountSchema,
   cancelCountSchema,
   countLinesQuerySchema,
   countVersionSchema,
@@ -567,8 +568,32 @@ const countView = (req: AuthRequest) => ({
   showCosts: hasStockCapability(req.user?.roleCode, 'VIEW_COSTS'),
 });
 
+/** Un responsable voit tous les inventaires ; un agent seulement ceux qui lui sont confiés. */
+const countViewer = (req: AuthRequest): countService.CountViewer => ({
+  userId: currentUserId(req),
+  canManage: hasStockCapability(req.user?.roleCode, 'MANAGE_COUNTS'),
+});
+
 export async function listCounts(req: AuthRequest, res: Response): Promise<void> {
-  success(res, await countService.listCounts(parseQuery(listCountsQuerySchema, req.query)));
+  const query = parseQuery(listCountsQuerySchema, req.query);
+  const viewer = countViewer(req);
+  if (!viewer.canManage) {
+    // Filtre imposé par le serveur : impossible de lister les inventaires des autres agents.
+    if (viewer.userId === null) throw unprocessable('Utilisateur inconnu');
+    query.assignedToId = viewer.userId;
+  }
+  success(res, await countService.listCounts(query));
+}
+
+export async function listCountAssignees(_req: AuthRequest, res: Response): Promise<void> {
+  success(res, await countService.listAssignees());
+}
+
+export async function assignCount(req: AuthRequest, res: Response): Promise<void> {
+  const { version, assignedToId } = parseBody(assignCountSchema, req.body);
+  const id = parseId(req.params.id);
+  await countService.assignCount(id, version, assignedToId, currentUserId(req));
+  success(res, await countService.getCount(id, countView(req)), 'Inventaire confié à l’agent');
 }
 
 export async function createCount(req: AuthRequest, res: Response): Promise<void> {
@@ -577,27 +602,37 @@ export async function createCount(req: AuthRequest, res: Response): Promise<void
 }
 
 export async function getCount(req: AuthRequest, res: Response): Promise<void> {
-  success(res, await countService.getCount(parseId(req.params.id), countView(req)));
+  const id = parseId(req.params.id);
+  await countService.assertCountAccess(id, countViewer(req));
+  success(res, await countService.getCount(id, countView(req)));
 }
 
 export async function listCountLines(req: AuthRequest, res: Response): Promise<void> {
   const query = parseQuery(countLinesQuerySchema, req.query);
-  success(res, await countService.listCountLines(parseId(req.params.id), query, countView(req)));
+  const id = parseId(req.params.id);
+  await countService.assertCountAccess(id, countViewer(req));
+  success(res, await countService.listCountLines(id, query, countView(req)));
 }
 
 export async function enterCount(req: AuthRequest, res: Response): Promise<void> {
   const data = parseBody(enterCountSchema, req.body);
-  success(res, await countService.enterCount(parseId(req.params.id), parseId(req.params.lineId), data, currentUserId(req)), 'Quantité enregistrée');
+  const id = parseId(req.params.id);
+  await countService.assertCountAccess(id, countViewer(req));
+  success(res, await countService.enterCount(id, parseId(req.params.lineId), data, currentUserId(req)), 'Quantité enregistrée');
 }
 
 export async function addCountLine(req: AuthRequest, res: Response): Promise<void> {
   const data = parseBody(addCountLineSchema, req.body);
-  success(res, await countService.addLine(parseId(req.params.id), data, currentUserId(req)), 'Ligne ajoutée', 201);
+  const id = parseId(req.params.id);
+  await countService.assertCountAccess(id, countViewer(req));
+  success(res, await countService.addLine(id, data, currentUserId(req)), 'Ligne ajoutée', 201);
 }
 
 export async function submitCount(req: AuthRequest, res: Response): Promise<void> {
   const { version } = parseBody(countVersionSchema, req.body);
   const id = parseId(req.params.id);
+  // L'agent à qui l'inventaire est confié termine lui-même son comptage depuis le mobile.
+  await countService.assertCountAccess(id, countViewer(req));
   await countService.submitCount(id, version, currentUserId(req));
   success(res, await countService.getCount(id, countView(req)), 'Comptage terminé : écarts à valider');
 }

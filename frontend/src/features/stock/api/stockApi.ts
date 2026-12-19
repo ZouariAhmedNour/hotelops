@@ -266,7 +266,7 @@ export const stockApi = {
     data<{ batchId: string; order: PurchaseOrderDetail }>(apiClient.post(`${BASE}/purchase-orders/${id}/receive`, payload)),
 
   /* Inventaires */
-  listCounts: (filters: { status?: string; warehouseId?: number; page?: number; limit?: number }) =>
+  listCounts: (filters: { status?: string; warehouseId?: number; assignedToId?: number; page?: number; limit?: number }) =>
     data<Paginated<StockCount>>(apiClient.get(`${BASE}/counts`, { params: clean(filters) })),
   createCount: (payload: {
     title: string;
@@ -277,7 +277,12 @@ export const stockApi = {
     onlyDue?: boolean;
     isBlind?: boolean;
     notes?: string | null;
+    /** Agent qui fera le comptage depuis l'application mobile */
+    assignedToId: number;
   }) => data<StockCountDetail>(apiClient.post(`${BASE}/counts`, payload)),
+  countAssignees: () => data<{ id: number; firstName: string; lastName: string }[]>(apiClient.get(`${BASE}/counts/assignees`)),
+  assignCount: (id: number, version: number, assignedToId: number) =>
+    data<StockCountDetail>(apiClient.post(`${BASE}/counts/${id}/assign`, { version, assignedToId })),
   getCount: (id: number) => data<StockCountDetail>(apiClient.get(`${BASE}/counts/${id}`)),
   countLines: (id: number, filters: { binId?: number; search?: string; pending?: boolean } = {}) =>
     data<StockCountLine[]>(apiClient.get(`${BASE}/counts/${id}/lines`, { params: clean(filters) })),

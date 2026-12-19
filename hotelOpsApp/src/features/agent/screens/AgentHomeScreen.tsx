@@ -13,6 +13,7 @@ import { colors } from "../../../theme/colors";
 
 import AgentStatsCards from "../components/AgentStatsCards";
 import AgentAvailabilitySelector from "../components/AgentAvailabilitySelector";
+import AgentStockSection from "../../stock/components/AgentStockSection";
 import { useAgentHome } from "../hooks/useAgentHome";
 import { styles } from "../styles/agentHome.styles";
 
@@ -62,6 +63,8 @@ export default function AgentHomeScreen({ navigation }: any) {
       </View>
 
       <AgentStatsCards stats={profile?.todayStats} />
+
+      <AgentStockSection navigation={navigation} />
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

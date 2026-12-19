@@ -225,6 +225,8 @@
 ["POST", "/api/stock/purchase-orders/:id/receive", "staff"],
 ["GET", "/api/stock/counts", "staff"],
 ["POST", "/api/stock/counts", "staff"],
+["GET", "/api/stock/counts/assignees", "staff"],
+["POST", "/api/stock/counts/:id/assign", "staff"],
 ["GET", "/api/stock/counts/:id", "staff"],
 ["GET", "/api/stock/counts/:id/lines", "staff"],
 ["PUT", "/api/stock/counts/:id/lines/:lineId", "staff"],

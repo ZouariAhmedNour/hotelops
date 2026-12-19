@@ -14,7 +14,7 @@ import { Feedback, PageHeader } from "../components/Pills";
 import { CountStatusPill, ProgressBar } from "../components/CountStatusPill";
 import { selectClass } from "../utils/formStyles";
 import { downloadCsv, formatDate, formatPrice, formatQty, lotLabel, personName } from "../utils/labels";
-import type { StockCountDetail, StockCountLine } from "../types/stock.types";
+import type { PersonRef, StockCountDetail, StockCountLine } from "../types/stock.types";
 
 type Filter = "all" | "variance" | "pending";
 
@@ -31,6 +31,7 @@ const StockCountDetailPage = () => {
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  const [agents, setAgents] = useState<PersonRef[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -49,6 +50,10 @@ const StockCountDetailPage = () => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    if (manage) stockApi.countAssignees().then(setAgents).catch(() => undefined);
+  }, [manage]);
 
   const visible = useMemo(
     () => (lines ?? []).filter((line) => filter !== "variance" || (line.delta !== null && line.delta !== 0)),
@@ -112,11 +117,6 @@ const StockCountDetailPage = () => {
         actions={
           <>
             {manage && <Button variant="secondary" onClick={exportCsv}><Download size={16} className="mr-2" /> Export</Button>}
-            {count.status === "OPEN" && (
-              <Link to={`/stocks/counts/${count.id}/count`}>
-                <Button><Smartphone size={16} className="mr-2" /> Compter</Button>
-              </Link>
-            )}
             {manage && count.status === "OPEN" && (
               <Button
                 variant="secondary"
@@ -188,6 +188,28 @@ const StockCountDetailPage = () => {
 
       <Card className="space-y-1 p-5 text-sm text-slate-600">
         <p>Lancé le {formatDate(count.createdAt)} par {personName(count.createdBy)}</p>
+        <div className="flex flex-wrap items-center gap-2 py-1">
+          <Smartphone size={14} className="text-sky-700" />
+          <span className="font-medium text-sky-800">
+            {count.assignedTo ? `Comptage confié à ${personName(count.assignedTo)} (application mobile)` : "Aucun agent assigné"}
+          </span>
+          {manage && count.status === "OPEN" && agents.length > 0 && (
+            <select
+              className={`${selectClass} md:w-64`}
+              aria-label="Réattribuer le comptage"
+              value={count.assignedTo?.id ?? ""}
+              disabled={busy}
+              onChange={(e) => {
+                const agentId = Number(e.target.value);
+                if (!agentId || agentId === count.assignedTo?.id) return;
+                void act(() => stockApi.assignCount(count.id, count.version, agentId), "Inventaire réattribué : il apparaît dans l’application mobile de l’agent.");
+              }}
+            >
+              {!count.assignedTo && <option value="">Choisir un agent…</option>}
+              {agents.map((agent) => <option key={agent.id} value={agent.id}>{personName(agent)}</option>)}
+            </select>
+          )}
+        </div>
         {count.submittedAt && <p>Comptage terminé le {formatDate(count.submittedAt)} par {personName(count.submittedBy)}</p>}
         {count.postedAt && <p>Validé le {formatDate(count.postedAt)} par {personName(count.postedBy)}</p>}
         {count.cancelledAt && <p>Annulé le {formatDate(count.cancelledAt)} par {personName(count.cancelledBy)} : {count.cancelReason}</p>}

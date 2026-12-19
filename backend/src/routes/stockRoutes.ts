@@ -217,24 +217,28 @@ router.post('/purchase-orders/:id/receive', requireStock('MANAGE_PURCHASES'), ah
 
 /* ===================== PR 6 : inventaires ===================== */
 
-doc('get', '/counts', 'Inventaires (filtres : statut, magasin) avec leur avancement.');
+doc('get', '/counts', 'Inventaires (filtres : statut, magasin) avec leur avancement. Un agent ne voit que ceux qui lui sont confiés.');
+doc('get', '/counts/assignees', 'Agents de maintenance à qui confier un inventaire.');
+doc('post', '/counts/{id}/assign', 'Confier ou réattribuer un inventaire en cours à un agent.');
 doc('post', '/counts', 'Lancer un inventaire (magasin, emplacement, catégorie, criticité, inventaire tournant).');
 doc('get', '/counts/{id}', 'Détail d’un inventaire : avancement, écarts, emplacements.');
 doc('get', '/counts/{id}/lines', 'Lignes à compter (filtres : emplacement, recherche/code-barres, non comptées).');
 doc('put', '/counts/{id}/lines/{lineId}', 'Saisir la quantité comptée d’une ligne.');
 doc('post', '/counts/{id}/lines', 'Ajouter un article trouvé sur place (ligne déjà comptée).');
-doc('post', '/counts/{id}/submit', 'Terminer le comptage (toutes les lignes comptées).');
+doc('post', '/counts/{id}/submit', 'Terminer le comptage (toutes les lignes comptées) : responsable ou agent à qui l’inventaire est confié.');
 doc('post', '/counts/{id}/reopen', 'Renvoyer en comptage.');
 doc('post', '/counts/{id}/post', 'Valider : chaque écart devient un ajustement de stock.');
 doc('post', '/counts/{id}/cancel', 'Annuler un inventaire non validé.');
 
 router.get('/counts', requireStock('COUNT_STOCK'), ah(stock.listCounts));
 router.post('/counts', requireStock('MANAGE_COUNTS'), ah(stock.createCount));
+router.get('/counts/assignees', requireStock('MANAGE_COUNTS'), ah(stock.listCountAssignees));
 router.get('/counts/:id', requireStock('COUNT_STOCK'), ah(stock.getCount));
 router.get('/counts/:id/lines', requireStock('COUNT_STOCK'), ah(stock.listCountLines));
 router.put('/counts/:id/lines/:lineId', requireStock('COUNT_STOCK'), ah(stock.enterCount));
 router.post('/counts/:id/lines', requireStock('COUNT_STOCK'), ah(stock.addCountLine));
-router.post('/counts/:id/submit', requireStock('MANAGE_COUNTS'), ah(stock.submitCount));
+router.post('/counts/:id/assign', requireStock('MANAGE_COUNTS'), ah(stock.assignCount));
+router.post('/counts/:id/submit', requireStock('COUNT_STOCK'), ah(stock.submitCount));
 router.post('/counts/:id/reopen', requireStock('MANAGE_COUNTS'), ah(stock.reopenCount));
 router.post('/counts/:id/post', requireStock('MANAGE_COUNTS'), ah(stock.postCount));
 router.post('/counts/:id/cancel', requireStock('MANAGE_COUNTS'), ah(stock.cancelCount));
